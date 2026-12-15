@@ -142,11 +142,19 @@
       </div>
       <div class="menu-card" onclick="openBoard()">
         <div class="menu-icon">📅</div>
+      <div class="menu-card" onclick="openBoard()">
+        <div class="menu-icon">📅</div>
         <div class="menu-title">출격부 확인하기</div>
         <div class="menu-desc">날짜·스키장별 현황 확인 및 내 일정 취소</div>
       </div>
+      <div id="adminMenuBtn" class="menu-card hidden" onclick="openMembers()" style="border-color: #f59e0b; background: #fffbeb;">
+        <div class="menu-icon">⚙️</div>
+        <div class="menu-title">회원 관리 (관리자)</div>
+        <div class="menu-desc">회원 목록·비밀번호 확인 및 초기화</div>
+      </div>
     </div>
   </div>
+
 
   <!-- 3. 출격 등록 -->
   <div id="viewRegister" class="hidden">
@@ -234,6 +242,17 @@
     </div>
     <div id="boardContainer">불러오는 중...</div>
   </div>
+  <!-- 5. 회원 관리 (관리자 전용) -->
+  <div id="viewMembers" class="hidden">
+    <button class="btn-back" onclick="showView('viewHome')">← 첫 화면으로</button>
+    <div class="card">
+      <div class="card-title">⚙️ 회원 관리</div>
+      <div class="field">
+        <input type="text" id="memberSearch" placeholder="이름으로 검색..." oninput="renderMembers()">
+      </div>
+      <div id="memberListContainer">불러오는 중...</div>
+    </div>
+  </div>
 
 </div>
 <div id="toast" class="toast"></div>
@@ -320,7 +339,7 @@ const firebaseConfig = {
   }
 
   window.showView = function(id) {
-    ['viewLogin', 'viewHome', 'viewRegister', 'viewBoard'].forEach(v => {
+    ['viewLogin', 'viewHome', 'viewRegister', 'viewBoard', 'viewMembers'].forEach(v => {
       document.getElementById(v).classList.toggle('hidden', v !== id);
     });
     document.getElementById('topHeader').classList.toggle('hidden', id === 'viewLogin');
@@ -394,6 +413,8 @@ const firebaseConfig = {
 
   function enterHome() {
     document.getElementById('headerUserName').textContent = currentUser.name + '님';
+    const isAdmin = currentUser && currentUser.name === 'allride';
+    document.getElementById('adminMenuBtn').classList.toggle('hidden', !isAdmin);
     showView('viewHome');
   }
 
@@ -619,7 +640,7 @@ const firebaseConfig = {
           else if (person.carpool === '편도') rowCls += ' carpool-oneway';
           else if (person.carpool === '카풀요청') rowCls += ' carpool-req';
 
-          const isMine = currentUser && person.name === currentUser.name;
+          const isMine = currentUser && (person.name === currentUser.name || currentUser.name === 'allride');
           html += `
             <div class="${rowCls}">
               <div class="person-main">
@@ -662,6 +683,81 @@ const firebaseConfig = {
       navigator.clipboard.writeText(txt).then(() => showToast('카톡 ID 복사됨: ' + txt));
     } else {
       showToast('카톡 ID: ' + txt);
+    }
+  };
+  // 5. 회원 관리 (관리자 전용)
+  let allMembers = [];
+
+  window.openMembers = function() {
+    if (!currentUser || currentUser.name !== 'allride') return showToast('관리자만 접근할 수 있습니다.');
+    document.getElementById('memberSearch').value = '';
+    showView('viewMembers');
+    loadMembers();
+  };
+
+  window.loadMembers = async function() {
+    document.getElementById('memberListContainer').innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">불러오는 중...</div>';
+    try {
+      const snap = await getDocs(collection(db, 'members'));
+      allMembers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      allMembers.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+      renderMembers();
+    } catch (err) {
+      document.getElementById('memberListContainer').innerHTML = '<div style="text-align:center;color:#dc2626;padding:16px;">불러오기 실패</div>';
+    }
+  };
+
+  window.renderMembers = function() {
+    const container = document.getElementById('memberListContainer');
+    const keyword = document.getElementById('memberSearch').value.trim().toLowerCase();
+    const list = allMembers.filter(m => !keyword || (m.name || '').toLowerCase().includes(keyword));
+
+    if (list.length === 0) {
+      container.innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">검색된 회원이 없습니다.</div>';
+      return;
+    }
+
+    let html = `<div style="font-size:12px;color:#6b7280;margin-bottom:10px;">총 ${list.length}명</div>`;
+    list.forEach(m => {
+      const nameEsc = escapeHtml(m.name || m.id);
+      const pwEsc = escapeHtml(m.password || '');
+      const kakaoEsc = escapeHtml(m.kakaoId || '-');
+      const regionEsc = escapeHtml(m.defaultRegion || '-');
+      html += `
+        <div class="person-row">
+          <div class="person-main">
+            <div class="person-top">
+              <span class="person-name">${nameEsc}</span>
+              <span style="font-size:12px;background:#fef3c7;color:#92400e;padding:2px 6px;border-radius:6px;font-weight:700;">비번: ${pwEsc}</span>
+            </div>
+            <div class="person-meta">
+              <span>${escapeHtml(m.defaultGear || '')}</span>
+              <span>📍${regionEsc}</span>
+              <span>💬${kakaoEsc}</span>
+            </div>
+          </div>
+          <div class="action-btns">
+            <button class="btn-edit" onclick="resetMemberPw('${escapeHtml(m.id)}', '${nameEsc}')">비번변경</button>
+          </div>
+        </div>
+      `;
+    });
+    container.innerHTML = html;
+  };
+
+  window.resetMemberPw = async function(docId, memberName) {
+    const newPw = prompt(`${memberName}님의 새 비밀번호를 입력해주세요. (예: 0000 또는 1234)`);
+    if (newPw === null) return;
+    const trimmed = newPw.trim();
+    if (!trimmed) return showToast('비밀번호를 비워둘 수 없습니다.');
+
+    try {
+      await updateDoc(doc(db, 'members', docId), { password: trimmed });
+      showToast(`${memberName}님의 비밀번호가 변경되었습니다.`);
+      loadMembers();
+    } catch (err) {
+      showToast('비밀번호 변경 중 오류가 발생했습니다.');
+      console.error(err);
     }
   };
 
