@@ -4,6 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>ALLRIDE 출격부 26/27</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <meta name="theme-color" content="#3b5bdb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ALLRIDE">
   <style>
     :root {
       --primary: #3b5bdb;
@@ -74,10 +80,9 @@
     .person-name { font-weight: 800; font-size: 14px; }
     .person-meta { font-size: 12px; color: #4b5563; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .kakao-chip { background: #fee500; color: #3c1e1e; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
-    .btn-cancel { background: #fee2e2; color: #dc2626; border: none; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .action-btns { display: flex; gap: 5px; flex-shrink: 0; }
     .btn-edit { background: #e0e7ff; color: #3b5bdb; border: none; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-
+    .btn-cancel { background: #fee2e2; color: #dc2626; border: none; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 
     .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1f2937; color: #fff; padding: 10px 18px; border-radius: 20px; font-size: 13px; z-index: 999; display: none; }
   </style>
@@ -93,7 +98,7 @@
     </div>
   </div>
 
-    <!-- 1. 로그인 / 신규가입 -->
+  <!-- 1. 로그인 / 신규가입 -->
   <div id="viewLogin" class="card">
     <div class="card-title">🏂 ALLRIDE 출격부 (26/27)</div>
     <p style="font-size:13px; color:#6b7280; margin-bottom:16px;">이름과 비밀번호로 입장하세요. 처음 방문하시면 기본 정보가 저장되어 다음부터 자동완성됩니다.</p>
@@ -142,8 +147,6 @@
       </div>
       <div class="menu-card" onclick="openBoard()">
         <div class="menu-icon">📅</div>
-      <div class="menu-card" onclick="openBoard()">
-        <div class="menu-icon">📅</div>
         <div class="menu-title">출격부 확인하기</div>
         <div class="menu-desc">날짜·스키장별 현황 확인 및 내 일정 취소</div>
       </div>
@@ -155,8 +158,7 @@
     </div>
   </div>
 
-
-  <!-- 3. 출격 등록 -->
+  <!-- 3. 출격 등록 / 수정 -->
   <div id="viewRegister" class="hidden">
     <button class="btn-back" onclick="showView('viewHome')">← 첫 화면으로</button>
     <div class="card">
@@ -174,7 +176,6 @@
           </div>
         </div>
       </div>
-
 
       <div class="field">
         <label>스키장 *</label>
@@ -242,6 +243,7 @@
     </div>
     <div id="boardContainer">불러오는 중...</div>
   </div>
+
   <!-- 5. 회원 관리 (관리자 전용) -->
   <div id="viewMembers" class="hidden">
     <button class="btn-back" onclick="showView('viewHome')">← 첫 화면으로</button>
@@ -262,8 +264,8 @@
   import { getFirestore, collection, doc, getDoc, setDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   // =========================================================================
-  // ★여기에 1단계에서 복사한 firebaseConfig를 붙여넣으세요★ (아래 예시 덮어쓰기)
-const firebaseConfig = {
+  // ★여기에 빼둔 firebaseConfig 붙여넣기★
+  const firebaseConfig = {
   apiKey: "AIzaSyDlQU4FSKluJ2Ynv8GLJSdcNiFAzICeOmg",
   authDomain: "allride-2627.firebaseapp.com",
   projectId: "allride-2627",
@@ -271,7 +273,7 @@ const firebaseConfig = {
   messagingSenderId: "1062275843224",
   appId: "1:1062275843224:web:c4550bfbb37283e143fced",
   measurementId: "G-01PK5X56T3"
-};
+  };
   // =========================================================================
 
   const app = initializeApp(firebaseConfig);
@@ -284,8 +286,6 @@ const firebaseConfig = {
   let showPast = false;
   let editingDocId = null;
 
-
-  // 초기화
   initChips();
   try {
     const saved = localStorage.getItem('allride_user');
@@ -456,7 +456,6 @@ const firebaseConfig = {
     document.getElementById('regStartDate').value = item.date;
     document.getElementById('regEndDate').value = '';
 
-    // 스키장 선택 복원
     if (RESORTS.includes(item.resort) && item.resort !== '기타') {
       selectSingle('resortGroup', item.resort);
       document.getElementById('resortOther').classList.add('hidden');
@@ -466,7 +465,6 @@ const firebaseConfig = {
       document.getElementById('resortOther').value = item.resort;
     }
 
-    // 장비·시간·지역·카풀·카톡 복원
     selectSingle('gearGroup', item.gear || '🏂');
     const timeList = (item.times || '').split(',').map(t => t.trim());
     document.querySelectorAll('#timeGroup .chip').forEach(el => {
@@ -499,7 +497,6 @@ const firebaseConfig = {
     const btn = document.getElementById('btnSubmitTrip');
     btn.disabled = true;
 
-    // [수정 모드일 때]
     if (editingDocId) {
       btn.textContent = '수정 중...';
       try {
@@ -518,7 +515,6 @@ const firebaseConfig = {
       return;
     }
 
-    // [신규 등록 모드일 때]
     const sParts = startDate.split('-').map(Number);
     const sDate = new Date(sParts[0], sParts[1] - 1, sParts[2]);
     let eDate = new Date(sDate.getTime());
@@ -553,7 +549,7 @@ const firebaseConfig = {
         showToast('선택한 날짜에 이미 등록된 일정이 있습니다.');
       } else {
         showToast(added + '일 일정이 등록되었습니다!');
-        showView('viewHome'); // 등록 완료 후 첫 화면(선택 화면)으로 이동
+        showView('viewHome');
       }
     } catch (err) {
       showToast('등록 중 오류가 발생했습니다.');
@@ -685,6 +681,7 @@ const firebaseConfig = {
       showToast('카톡 ID: ' + txt);
     }
   };
+
   // 5. 회원 관리 (관리자 전용)
   let allMembers = [];
 
