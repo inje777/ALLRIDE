@@ -119,7 +119,7 @@
         </div>
       </div>
       <div class="field">
-        <label>기본 출발지역 <small>(두 글자 또는 시즌방)</small></label>
+        <label>기본 출발 또는 복귀지역 <small>(두 글자 또는 시즌방)</small></label>
         <input type="text" id="signupRegion" placeholder="예: 시즌방, 안산, 서울">
       </div>
       <button class="btn-primary" id="btnSignup" onclick="submitSignup()">가입하고 시작하기</button>
@@ -189,7 +189,7 @@
       </div>
 
       <div class="field">
-        <label>출발지역 * <small>(두 글자 또는 시즌방)</small></label>
+        <label>출발 또는 복귀지역 * <small>(두 글자 또는 시즌방)</small></label>
         <div style="display:flex; gap:6px;">
           <input type="text" id="regRegion" placeholder="예: 시즌방, 안산, 서울">
           <button type="button" class="btn-sm" style="white-space:nowrap;" onclick="document.getElementById('regRegion').value='시즌방'">시즌방</button>
@@ -424,7 +424,7 @@ const firebaseConfig = {
     if (!resort) return showToast('스키장을 선택해주세요.');
     if (!gear) return showToast('타는것을 선택해주세요.');
     if (!times) return showToast('타는시간을 하나 이상 선택해주세요.');
-    if (!region) return showToast('출발지역을 입력해주세요.');
+    if (!region) return showToast('출발 또는 복귀지역을 입력해주세요.');
 
     const sParts = startDate.split('-').map(Number);
     const sDate = new Date(sParts[0], sParts[1] - 1, sParts[2]);
