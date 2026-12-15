@@ -320,7 +320,9 @@
 
     <div class="card">
       <div class="card-title" id="rankGearTitle">🎿 시즌 전체 장비별 순위</div>
+      <div class="rank-note">※ 장비를 누르면 해당 장비 출격 TOP 10을 볼 수 있습니다.</div>
       <div id="rankGearList">불러오는 중...</div>
+      <div id="rankGearPersonalBox" class="resort-detail-box hidden"></div>
     </div>
   </div>
 
@@ -355,6 +357,7 @@ const firebaseConfig = {
   let editingDocId = null;
   let selectedRankMonth = 'ALL';
   let selectedResortForPersonal = null;
+  let selectedGearForPersonal = null;
 
   function setCookie(name, val, days) {
     document.cookie = `${name}=${encodeURIComponent(val)}; path=/; max-age=${days * 86400}; SameSite=Lax`;
@@ -844,6 +847,7 @@ const firebaseConfig = {
   // 6. 시즌 랭킹
   window.openRanking = function() {
     selectedResortForPersonal = null;
+    selectedGearForPersonal = null;
     showView('viewRanking');
     loadRankingData();
   };
@@ -858,6 +862,11 @@ const firebaseConfig = {
 
   window.toggleResortPersonal = function(resortName) {
     selectedResortForPersonal = (selectedResortForPersonal === resortName) ? null : resortName;
+    renderRanking();
+  };
+
+  window.toggleGearPersonal = function(gearLabel) {
+    selectedGearForPersonal = (selectedGearForPersonal === gearLabel) ? null : gearLabel;
     renderRanking();
   };
 
@@ -897,12 +906,14 @@ const firebaseConfig = {
     const resortEl = document.getElementById('rankResortList');
     const gearEl = document.getElementById('rankGearList');
     const personalBox = document.getElementById('rankResortPersonalBox');
+    const gearPersonalBox = document.getElementById('rankGearPersonalBox');
 
     if (filtered.length === 0) {
       userEl.innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">해당 기간에 집계된 출격 기록이 없습니다.</div>';
       resortEl.innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">해당 기간에 집계된 스키장 기록이 없습니다.</div>';
       gearEl.innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">해당 기간에 집계된 장비 기록이 없습니다.</div>';
       personalBox.classList.add('hidden');
+      gearPersonalBox.classList.add('hidden');
       return;
     }
 
@@ -910,6 +921,7 @@ const firebaseConfig = {
     const resortCounts = {};
     const resortUserCounts = {};
     const gearCounts = { '🏂 스노우보드': 0, '⛷️ 스키': 0, '🎿 기타': 0 };
+    const gearUserCounts = { '🏂 스노우보드': {}, '⛷️ 스키': {}, '🎿 기타': {} };
 
     filtered.forEach(item => {
       if (item.name) userCounts[item.name] = (userCounts[item.name] || 0) + 1;
@@ -921,9 +933,11 @@ const firebaseConfig = {
         }
       }
 
-      if (item.gear === '⛷️') gearCounts['⛷️ 스키'] += 1;
-      else if (item.gear === '🎿') gearCounts['🎿 기타'] += 1;
-      else gearCounts['🏂 스노우보드'] += 1;
+      const gKey = item.gear === '⛷️' ? '⛷️ 스키' : (item.gear === '🎿' ? '🎿 기타' : '🏂 스노우보드');
+      gearCounts[gKey] += 1;
+      if (item.name) {
+        gearUserCounts[gKey][item.name] = (gearUserCounts[gKey][item.name] || 0) + 1;
+      }
     });
 
     const medals = ['🥇', '🥈', '🥉'];
@@ -987,7 +1001,6 @@ const firebaseConfig = {
     });
     resortEl.innerHTML = resortHtml;
 
-    // 선택된 스키장의 개인 랭킹 렌더
     if (selectedResortForPersonal && resortCounts[selectedResortForPersonal]) {
       const rName = selectedResortForPersonal;
       const pMap = resortUserCounts[rName] || {};
@@ -1027,7 +1040,7 @@ const firebaseConfig = {
       personalBox.innerHTML = '';
     }
 
-    // 3) 장비별(스노우보드 / 스키 / 기타) 순위
+    // 3) 장비별(스노우보드 / 스키 / 기타) 순위 (클릭 시 장비별 TOP 10 표시)
     const sortedGears = Object.entries(gearCounts)
       .sort((a, b) => b[1] - a[1]);
     const maxGearCount = Math.max(sortedGears[0][1], 1);
@@ -1038,12 +1051,14 @@ const firebaseConfig = {
       const sharePct = Math.round((count / totalTrips) * 100);
       const topCls = idx < 3 && count > 0 ? `top${idx + 1}` : '';
       const rankLabel = idx < 3 && count > 0 ? medals[idx] : `${idx + 1}위`;
+      const isSelected = selectedGearForPersonal === gearLabel;
+      const gearEsc = escapeHtml(gearLabel);
       gearHtml += `
-        <div class="rank-row ${topCls}">
+        <div class="rank-row clickable ${topCls}" onclick="toggleGearPersonal('${gearEsc}')" style="${isSelected ? 'outline:2px solid #10b981;' : ''}">
           <div class="rank-num">${rankLabel}</div>
           <div class="rank-info">
             <div class="rank-name-row">
-              <span>${escapeHtml(gearLabel)}</span>
+              <span>${gearEsc} ${isSelected ? '▼' : '▸'}</span>
               <span class="rank-count">${count}회 (${sharePct}%)</span>
             </div>
             <div class="rank-bar-bg">
@@ -1054,6 +1069,46 @@ const firebaseConfig = {
       `;
     });
     gearEl.innerHTML = gearHtml;
+
+    if (selectedGearForPersonal && gearCounts[selectedGearForPersonal] > 0) {
+      const gName = selectedGearForPersonal;
+      const gMap = gearUserCounts[gName] || {};
+      const sortedGearUsers = Object.entries(gMap)
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'))
+        .slice(0, 10);
+      const maxGearUser = sortedGearUsers.length > 0 ? sortedGearUsers[0][1] : 1;
+
+      let gHtml = `
+        <div class="resort-detail-title">
+          <span>👤 ${escapeHtml(gName)} TOP 10 (${monthLabel})</span>
+          <button type="button" class="btn-sm" onclick="toggleGearPersonal('${escapeHtml(gName)}')">닫기</button>
+        </div>
+      `;
+      sortedGearUsers.forEach(([uName, uCount], idx) => {
+        const uPct = Math.round((uCount / maxGearUser) * 100);
+        const uRank = idx < 3 ? medals[idx] : `${idx + 1}위`;
+        gHtml += `
+          <div class="rank-row" style="margin-bottom:6px; background:#fff;">
+            <div class="rank-num">${uRank}</div>
+            <div class="rank-info">
+              <div class="rank-name-row">
+                <span>${escapeHtml(uName)}</span>
+                <span class="rank-count">${uCount}회</span>
+              </div>
+              <div class="rank-bar-bg">
+                <div class="rank-bar-fill" style="width:${uPct}%; background:#10b981;"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      gearPersonalBox.innerHTML = gHtml;
+      gearPersonalBox.classList.remove('hidden');
+    } else {
+      selectedGearForPersonal = null;
+      gearPersonalBox.classList.add('hidden');
+      gearPersonalBox.innerHTML = '';
+    }
   };
 
   function getTodayStr() {
