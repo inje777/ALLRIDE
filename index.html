@@ -813,7 +813,7 @@
           else if (person.carpool === '편도') rowCls += ' carpool-oneway';
           else if (person.carpool === '카풀요청') rowCls += ' carpool-req';
 
-          const isCarpoolOk = person.carpool === '가능';
+          const isCarpoolOk = person.carpool === '가능' || person.carpool === '편도';
           const chatUrl = isCarpoolOk ? getPersonOpenChatUrl(person) : '';
           const rowClickAttr = isCarpoolOk
             ? `onclick="openCarpoolChat('${escapeHtml(person.name)}', '${encodeURIComponent(chatUrl)}')"`
