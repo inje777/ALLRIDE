@@ -75,6 +75,9 @@
     .person-meta { font-size: 12px; color: #4b5563; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .kakao-chip { background: #fee500; color: #3c1e1e; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
     .btn-cancel { background: #fee2e2; color: #dc2626; border: none; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .action-btns { display: flex; gap: 5px; flex-shrink: 0; }
+    .btn-edit { background: #e0e7ff; color: #3b5bdb; border: none; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+
 
     .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1f2937; color: #fff; padding: 10px 18px; border-radius: 20px; font-size: 13px; z-index: 999; display: none; }
   </style>
@@ -149,20 +152,21 @@
   <div id="viewRegister" class="hidden">
     <button class="btn-back" onclick="showView('viewHome')">← 첫 화면으로</button>
     <div class="card">
-      <div class="card-title">✍️ 출격 등록</div>
+      <div class="card-title" id="regTitle">✍️ 출격 등록</div>
 
       <div class="field">
         <div class="date-row">
           <div>
-            <label>출격 시작일 *</label>
+            <label>출격 날짜 *</label>
             <input type="date" id="regStartDate">
           </div>
-          <div>
+          <div id="endDateField">
             <label>종료일 <small>(당일이면 비움)</small></label>
             <input type="date" id="regEndDate">
           </div>
         </div>
       </div>
+
 
       <div class="field">
         <label>스키장 *</label>
@@ -236,7 +240,7 @@
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getFirestore, collection, doc, getDoc, setDoc, getDocs, addDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { getFirestore, collection, doc, getDoc, setDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   // =========================================================================
   // ★여기에 1단계에서 복사한 firebaseConfig를 붙여넣으세요★ (아래 예시 덮어쓰기)
@@ -259,6 +263,8 @@ const firebaseConfig = {
   let currentUser = null;
   let allSchedules = [];
   let showPast = false;
+  let editingDocId = null;
+
 
   // 초기화
   initChips();
@@ -400,13 +406,55 @@ const firebaseConfig = {
     showView('viewLogin');
   };
 
-  // 3. 출격 등록 화면
+  // 3. 출격 등록 / 수정 화면
   window.openRegister = function() {
+    editingDocId = null;
+    document.getElementById('regTitle').textContent = '✍️ 출격 등록';
+    document.getElementById('btnSubmitTrip').textContent = '출격 등록 완료';
+    document.getElementById('endDateField').classList.remove('hidden');
+
     document.getElementById('regStartDate').value = getTodayStr();
     document.getElementById('regEndDate').value = '';
     document.getElementById('regKakao').value = currentUser.kakaoId || '';
     document.getElementById('regRegion').value = currentUser.defaultRegion || '';
     selectSingle('gearGroup', currentUser.defaultGear || '🏂');
+    document.getElementById('resortOther').classList.add('hidden');
+    document.getElementById('resortOther').value = '';
+    showView('viewRegister');
+  };
+
+  window.openEdit = function(docId) {
+    const item = allSchedules.find(s => s.id === docId);
+    if (!item) return;
+
+    editingDocId = docId;
+    document.getElementById('regTitle').textContent = '✏️ 출격 수정';
+    document.getElementById('btnSubmitTrip').textContent = '수정 완료';
+    document.getElementById('endDateField').classList.add('hidden');
+
+    document.getElementById('regStartDate').value = item.date;
+    document.getElementById('regEndDate').value = '';
+
+    // 스키장 선택 복원
+    if (RESORTS.includes(item.resort) && item.resort !== '기타') {
+      selectSingle('resortGroup', item.resort);
+      document.getElementById('resortOther').classList.add('hidden');
+    } else {
+      selectSingle('resortGroup', '기타');
+      document.getElementById('resortOther').classList.remove('hidden');
+      document.getElementById('resortOther').value = item.resort;
+    }
+
+    // 장비·시간·지역·카풀·카톡 복원
+    selectSingle('gearGroup', item.gear || '🏂');
+    const timeList = (item.times || '').split(',').map(t => t.trim());
+    document.querySelectorAll('#timeGroup .chip').forEach(el => {
+      el.classList.toggle('active', timeList.includes(el.dataset.val));
+    });
+    document.getElementById('regRegion').value = item.region || '';
+    selectSingle('carpoolGroup', item.carpool || '불가능');
+    document.getElementById('regKakao').value = item.kakaoId || '';
+
     showView('viewRegister');
   };
 
@@ -421,29 +469,49 @@ const firebaseConfig = {
     const carpool = getSelectedSingle('carpoolGroup');
     const kakaoId = document.getElementById('regKakao').value.trim();
 
-    if (!startDate) return showToast('출격 시작일을 선택해주세요.');
+    if (!startDate) return showToast('출격 날짜를 선택해주세요.');
     if (!resort) return showToast('스키장을 선택해주세요.');
     if (!gear) return showToast('타는것을 선택해주세요.');
     if (!times) return showToast('타는시간을 하나 이상 선택해주세요.');
     if (!region) return showToast('출발 또는 복귀지역을 입력해주세요.');
 
+    const btn = document.getElementById('btnSubmitTrip');
+    btn.disabled = true;
+
+    // [수정 모드일 때]
+    if (editingDocId) {
+      btn.textContent = '수정 중...';
+      try {
+        await updateDoc(doc(db, 'schedules', editingDocId), {
+          date: startDate, resort, gear, times, region, carpool, kakaoId
+        });
+        editingDocId = null;
+        showToast('출격 일정이 수정되었습니다!');
+        openBoard();
+      } catch (err) {
+        showToast('수정 중 오류가 발생했습니다.');
+        console.error(err);
+      } finally {
+        btn.disabled = false; btn.textContent = '수정 완료';
+      }
+      return;
+    }
+
+    // [신규 등록 모드일 때]
     const sParts = startDate.split('-').map(Number);
     const sDate = new Date(sParts[0], sParts[1] - 1, sParts[2]);
     let eDate = new Date(sDate.getTime());
     if (endDate) {
       const eParts = endDate.split('-').map(Number);
       eDate = new Date(eParts[0], eParts[1] - 1, eParts[2]);
-      if (eDate < sDate) return showToast('종료일은 시작일보다 빠를 수 없습니다.');
+      if (eDate < sDate) { btn.disabled = false; return showToast('종료일은 시작일보다 빠를 수 없습니다.'); }
     }
 
     const diffDays = Math.round((eDate - sDate) / (1000 * 60 * 60 * 24)) + 1;
-    if (diffDays > 14) return showToast('한 번에 최대 14일까지만 등록 가능합니다.');
+    if (diffDays > 14) { btn.disabled = false; return showToast('한 번에 최대 14일까지만 등록 가능합니다.'); }
 
-    const btn = document.getElementById('btnSubmitTrip');
-    btn.disabled = true; btn.textContent = '등록 중...';
-
+    btn.textContent = '등록 중...';
     try {
-      // 중복 체크용 본인 기존 일정 조회
       const q = query(collection(db, 'schedules'), where('name', '==', currentUser.name));
       const snap = await getDocs(q);
       const myDates = new Set(snap.docs.map(d => d.data().date));
@@ -464,7 +532,7 @@ const firebaseConfig = {
         showToast('선택한 날짜에 이미 등록된 일정이 있습니다.');
       } else {
         showToast(added + '일 일정이 등록되었습니다!');
-        openBoard();
+        showView('viewHome'); // 등록 완료 후 첫 화면(선택 화면)으로 이동
       }
     } catch (err) {
       showToast('등록 중 오류가 발생했습니다.');
@@ -566,7 +634,7 @@ const firebaseConfig = {
                   ${person.kakaoId ? `<span class="kakao-chip" onclick="copyText('${escapeHtml(person.kakaoId)}')">💬 ${escapeHtml(person.kakaoId)}</span>` : ''}
                 </div>
               </div>
-              ${isMine ? `<button class="btn-cancel" onclick="confirmCancel('${person.id}', '${dStr}', '${escapeHtml(resort)}')">취소</button>` : ''}
+              ${isMine ? `<div class="action-btns"><button class="btn-edit" onclick="openEdit('${person.id}')">수정</button><button class="btn-cancel" onclick="confirmCancel('${person.id}', '${dStr}', '${escapeHtml(resort)}')">취소</button></div>` : ''}
             </div>
           `;
         });
