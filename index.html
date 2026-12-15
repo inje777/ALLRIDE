@@ -112,8 +112,17 @@
         <label>비밀번호 <small>(숫자 4자리 추천)</small></label>
         <input type="password" id="loginPw" name="password" autocomplete="current-password" placeholder="비밀번호 입력">
       </div>
+      <div style="display:flex; gap:16px; margin-bottom:14px; font-size:13px; color:#374151;">
+        <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-weight:600;">
+          <input type="checkbox" id="chkSaveId" checked style="width:16px; height:16px;"> 아이디 저장
+        </label>
+        <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-weight:600;">
+          <input type="checkbox" id="chkAutoLogin" checked style="width:16px; height:16px;"> 로그인 유지
+        </label>
+      </div>
       <button type="submit" class="btn-primary" id="btnLogin">입장하기</button>
     </form>
+
 
     <div id="signupExtra" class="hidden" style="border-top:1px solid #e5e7eb; padding-top:14px; margin-top:14px;">
       <p style="font-size:13px; color:#3b5bdb; font-weight:700; margin-bottom:12px;">✨ 첫 방문이시네요! 자동완성용 기본 정보를 입력해주세요.</p>
@@ -286,14 +295,45 @@
   let showPast = false;
   let editingDocId = null;
 
+  function setCookie(name, val, days) {
+    document.cookie = `${name}=${encodeURIComponent(val)}; path=/; max-age=${days * 86400}; SameSite=Lax`;
+  }
+  function getCookie(name) {
+    const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+    return match ? decodeURIComponent(match[2]) : null;
+  }
+  function saveLoginSession(user) {
+    const saveId = document.getElementById('chkSaveId').checked;
+    const autoLogin = document.getElementById('chkAutoLogin').checked;
+    if (saveId) {
+      localStorage.setItem('allride_saved_id', user.name);
+      setCookie('allride_saved_id', user.name, 365);
+    } else {
+      localStorage.removeItem('allride_saved_id');
+      setCookie('allride_saved_id', '', 0);
+    }
+    if (autoLogin) {
+      const json = JSON.stringify(user);
+      localStorage.setItem('allride_user', json);
+      setCookie('allride_user', json, 365);
+    } else {
+      localStorage.removeItem('allride_user');
+      setCookie('allride_user', '', 0);
+    }
+  }
+
   initChips();
   try {
-    const saved = localStorage.getItem('allride_user');
+    const savedId = localStorage.getItem('allride_saved_id') || getCookie('allride_saved_id');
+    if (savedId) document.getElementById('loginName').value = savedId;
+
+    const saved = localStorage.getItem('allride_user') || getCookie('allride_user');
     if (saved) {
       currentUser = JSON.parse(saved);
       enterHome();
     }
   } catch (e) {}
+
 
   function initChips() {
     const rg = document.getElementById('resortGroup');
@@ -401,7 +441,7 @@
         name, password: pw, kakaoId, defaultGear, defaultRegion, createdAt: new Date().toISOString()
       });
       currentUser = { name, kakaoId, defaultGear, defaultRegion };
-      localStorage.setItem('allride_user', JSON.stringify(currentUser));
+      saveLoginSession(currentUser);
       showToast('환영합니다, ' + name + '님!');
       enterHome();
     } catch (err) {
@@ -421,6 +461,7 @@
   window.logout = function() {
     currentUser = null;
     localStorage.removeItem('allride_user');
+    setCookie('allride_user', '', 0);
     document.getElementById('loginPw').value = '';
     document.getElementById('signupExtra').classList.add('hidden');
     document.getElementById('btnLogin').classList.remove('hidden');
