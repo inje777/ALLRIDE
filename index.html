@@ -323,17 +323,6 @@
   }
 
   initChips();
-  try {
-    const savedId = localStorage.getItem('allride_saved_id') || getCookie('allride_saved_id');
-    if (savedId) document.getElementById('loginName').value = savedId;
-
-    const saved = localStorage.getItem('allride_user') || getCookie('allride_user');
-    if (saved) {
-      currentUser = JSON.parse(saved);
-      enterHome();
-    }
-  } catch (e) {}
-
 
   function initChips() {
     const rg = document.getElementById('resortGroup');
@@ -807,6 +796,16 @@
   function escapeHtml(s) {
     return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
   }
+    try {
+    const savedId = localStorage.getItem('allride_saved_id') || getCookie('allride_saved_id');
+    if (savedId) document.getElementById('loginName').value = savedId;
+
+    const saved = localStorage.getItem('allride_user') || getCookie('allride_user');
+    if (saved) {
+      currentUser = JSON.parse(saved);
+      enterHome();
+    }
+  } catch (e) {}
 </script>
 </body>
 </html>
