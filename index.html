@@ -561,4 +561,521 @@ const firebaseConfig = {
     document.querySelectorAll('#timeGroup .chip').forEach(el => {
       el.classList.toggle('active', timeList.includes(el.dataset.val));
     });
-    document.getElementById('regRegion').value
+    document.getElementById('regRegion').value = item.region || '';
+    selectSingle('carpoolGroup', item.carpool || '불가능');
+    document.getElementById('regKakao').value = item.kakaoId || '';
+
+    showView('viewRegister');
+  };
+
+  window.submitTrip = async function() {
+    const startDate = document.getElementById('regStartDate').value;
+    const endDate = document.getElementById('regEndDate').value;
+    let resort = getSelectedSingle('resortGroup');
+    if (resort === '기타') resort = document.getElementById('resortOther').value.trim();
+    const gear = getSelectedSingle('gearGroup');
+    const times = Array.from(document.querySelectorAll('#timeGroup .chip.active')).map(el => el.dataset.val).join(', ');
+    const region = document.getElementById('regRegion').value.trim();
+    const carpool = getSelectedSingle('carpoolGroup');
+    const kakaoId = document.getElementById('regKakao').value.trim();
+
+    if (!startDate) return showToast('출격 날짜를 선택해주세요.');
+    if (!resort) return showToast('스키장을 선택해주세요.');
+    if (!gear) return showToast('타는것을 선택해주세요.');
+    if (!times) return showToast('타는시간을 하나 이상 선택해주세요.');
+    if (!region) return showToast('출발 또는 복귀지역을 입력해주세요.');
+
+    const btn = document.getElementById('btnSubmitTrip');
+    btn.disabled = true;
+
+    if (editingDocId) {
+      btn.textContent = '수정 중...';
+      try {
+        await updateDoc(doc(db, 'schedules', editingDocId), {
+          date: startDate, resort, gear, times, region, carpool, kakaoId
+        });
+        editingDocId = null;
+        showToast('출격 일정이 수정되었습니다!');
+        openBoard();
+      } catch (err) {
+        showToast('수정 중 오류가 발생했습니다.');
+        console.error(err);
+      } finally {
+        btn.disabled = false; btn.textContent = '수정 완료';
+      }
+      return;
+    }
+
+    const sParts = startDate.split('-').map(Number);
+    const sDate = new Date(sParts[0], sParts[1] - 1, sParts[2]);
+    let eDate = new Date(sDate.getTime());
+    if (endDate) {
+      const eParts = endDate.split('-').map(Number);
+      eDate = new Date(eParts[0], eParts[1] - 1, eParts[2]);
+      if (eDate < sDate) { btn.disabled = false; return showToast('종료일은 시작일보다 빠를 수 없습니다.'); }
+    }
+
+    const diffDays = Math.round((eDate - sDate) / (1000 * 60 * 60 * 24)) + 1;
+    if (diffDays > 14) { btn.disabled = false; return showToast('한 번에 최대 14일까지만 등록 가능합니다.'); }
+
+    btn.textContent = '등록 중...';
+    try {
+      const q = query(collection(db, 'schedules'), where('name', '==', currentUser.name));
+      const snap = await getDocs(q);
+      const myDates = new Set(snap.docs.map(d => d.data().date));
+
+      let added = 0;
+      for (let d = 0; d < diffDays; d++) {
+        const dt = new Date(sDate.getFullYear(), sDate.getMonth(), sDate.getDate() + d);
+        const dateStr = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+        if (myDates.has(dateStr)) continue;
+
+        await addDoc(collection(db, 'schedules'), {
+          date: dateStr, name: currentUser.name, resort, gear, times, region, carpool, kakaoId, createdAt: new Date().toISOString()
+        });
+        added++;
+      }
+
+      if (added === 0) {
+        showToast('선택한 날짜에 이미 등록된 일정이 있습니다.');
+      } else {
+        showToast(added + '일 일정이 등록되었습니다!');
+        showView('viewHome');
+      }
+    } catch (err) {
+      showToast('등록 중 오류가 발생했습니다.');
+      console.error(err);
+    } finally {
+      btn.disabled = false; btn.textContent = '출격 등록 완료';
+    }
+  };
+
+  // 4. 출격부 확인
+  window.openBoard = function() {
+    showView('viewBoard');
+    loadBoardData();
+  };
+
+  window.loadBoardData = async function() {
+    document.getElementById('boardContainer').innerHTML = '<div class="card" style="text-align:center;color:#6b7280;">불러오는 중...</div>';
+    try {
+      const snap = await getDocs(collection(db, 'schedules'));
+      allSchedules = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderBoard();
+    } catch (err) {
+      document.getElementById('boardContainer').innerHTML = '<div class="card" style="text-align:center;color:#dc2626;">불러오기 실패</div>';
+    }
+  };
+
+  window.togglePast = function() {
+    showPast = !showPast;
+    document.getElementById('btnPastToggle').textContent = showPast ? '전체 일정 보기' : '예정 일정만';
+    renderBoard();
+  };
+
+  window.renderBoard = function() {
+    const container = document.getElementById('boardContainer');
+    const selectedResort = document.getElementById('filterResort').value;
+    const todayStr = getTodayStr();
+
+    const filtered = allSchedules.filter(item => {
+      if (!showPast && item.date < todayStr) return false;
+      if (selectedResort !== 'ALL' && item.resort !== selectedResort) return false;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = '<div class="card" style="text-align:center;color:#6b7280;">표시할 출격 일정이 없습니다.</div>';
+      return;
+    }
+
+    const byDate = {};
+    filtered.forEach(item => {
+      if (!byDate[item.date]) byDate[item.date] = {};
+      if (!byDate[item.date][item.resort]) byDate[item.date][item.resort] = [];
+      byDate[item.date][item.resort].push(item);
+    });
+
+    const dates = Object.keys(byDate).sort((a, b) => showPast ? b.localeCompare(a) : a.localeCompare(b));
+    let html = '';
+
+    dates.forEach(dStr => {
+      const p = dStr.split('-').map(Number);
+      const dt = new Date(p[0], p[1] - 1, p[2]);
+      const dow = dt.getDay();
+      const isToday = dStr === todayStr;
+      const isPast = dStr < todayStr;
+
+      let headerCls = 'date-header';
+      if (isToday) headerCls += ' today';
+      else if (dow === 6) headerCls += ' sat';
+      else if (dow === 0) headerCls += ' sun';
+
+      let totalCount = 0;
+      Object.values(byDate[dStr]).forEach(arr => totalCount += arr.length);
+
+      html += `<div class="date-card ${isPast ? 'past' : ''}">`;
+      html += `<div class="${headerCls}"><span>${p[0]}. ${p[1]}. ${p[2]} (${DAYS_KR[dow]}) ${isToday ? '🔥오늘' : ''}</span><span>총 ${totalCount}명</span></div>`;
+
+      Object.keys(byDate[dStr]).sort().forEach(resort => {
+        const people = byDate[dStr][resort];
+        html += `<div class="resort-group"><div class="resort-title">🏔️ ${escapeHtml(resort)} (${people.length}명)</div>`;
+
+        people.forEach(person => {
+          let rowCls = 'person-row';
+          if (person.carpool === '가능') rowCls += ' carpool-ok';
+          else if (person.carpool === '편도') rowCls += ' carpool-oneway';
+          else if (person.carpool === '카풀요청') rowCls += ' carpool-req';
+
+          const isMine = currentUser && (person.name === currentUser.name || currentUser.name === 'allride');
+          html += `
+            <div class="${rowCls}">
+              <div class="person-main">
+                <div class="person-top">
+                  <span class="person-name">${escapeHtml(person.name)}</span>
+                  <span>${escapeHtml(person.gear)}</span>
+                  <span>${escapeHtml(person.times)}</span>
+                </div>
+                <div class="person-meta">
+                  <span>📍${escapeHtml(person.region)}</span>
+                  <span>🚗${escapeHtml(person.carpool)}</span>
+                  ${person.kakaoId ? `<span class="kakao-chip">💬 ${escapeHtml(person.kakaoId)}</span>` : ''}
+                </div>
+              </div>
+              ${isMine ? `<div class="action-btns"><button class="btn-edit" onclick="openEdit('${person.id}')">수정</button><button class="btn-cancel" onclick="confirmCancel('${person.id}', '${dStr}', '${escapeHtml(resort)}')">취소</button></div>` : ''}
+            </div>
+          `;
+        });
+        html += `</div>`;
+      });
+      html += `</div>`;
+    });
+
+    container.innerHTML = html;
+  };
+
+  window.confirmCancel = async function(docId, dateStr, resort) {
+    if (!confirm(`${dateStr} (${resort}) 출격을 취소하시겠습니까?`)) return;
+    try {
+      await deleteDoc(doc(db, 'schedules', docId));
+      showToast('출격이 취소되었습니다.');
+      loadBoardData();
+    } catch (err) {
+      showToast('취소 중 오류가 발생했습니다.');
+    }
+  };
+
+  // 5. 회원 관리 (관리자 전용)
+  let allMembers = [];
+
+  window.openMembers = function() {
+    if (!currentUser || currentUser.name !== 'allride') return showToast('관리자만 접근할 수 있습니다.');
+    document.getElementById('memberSearch').value = '';
+    showView('viewMembers');
+    loadMembers();
+  };
+
+  window.loadMembers = async function() {
+    document.getElementById('memberListContainer').innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">불러오는 중...</div>';
+    try {
+      const snap = await getDocs(collection(db, 'members'));
+      allMembers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      allMembers.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+      renderMembers();
+    } catch (err) {
+      document.getElementById('memberListContainer').innerHTML = '<div style="text-align:center;color:#dc2626;padding:16px;">불러오기 실패</div>';
+    }
+  };
+
+  window.renderMembers = function() {
+    const container = document.getElementById('memberListContainer');
+    const keyword = document.getElementById('memberSearch').value.trim().toLowerCase();
+    const list = allMembers.filter(m => !keyword || (m.name || '').toLowerCase().includes(keyword));
+
+    if (list.length === 0) {
+      container.innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">검색된 회원이 없습니다.</div>';
+      return;
+    }
+
+    let html = `<div style="font-size:12px;color:#6b7280;margin-bottom:10px;">총 ${list.length}명</div>`;
+    list.forEach(m => {
+      const nameEsc = escapeHtml(m.name || m.id);
+      const pwEsc = escapeHtml(m.password || '');
+      const kakaoEsc = escapeHtml(m.kakaoId || '-');
+      const regionEsc = escapeHtml(m.defaultRegion || '-');
+      html += `
+        <div class="person-row">
+          <div class="person-main">
+            <div class="person-top">
+              <span class="person-name">${nameEsc}</span>
+              <span style="font-size:12px;background:#fef3c7;color:#92400e;padding:2px 6px;border-radius:6px;font-weight:700;">비번: ${pwEsc}</span>
+            </div>
+            <div class="person-meta">
+              <span>${escapeHtml(m.defaultGear || '')}</span>
+              <span>📍${regionEsc}</span>
+              <span>💬${kakaoEsc}</span>
+            </div>
+          </div>
+          <div class="action-btns">
+            <button class="btn-edit" onclick="resetMemberPw('${escapeHtml(m.id)}', '${nameEsc}')">비번변경</button>
+          </div>
+        </div>
+      `;
+    });
+    container.innerHTML = html;
+  };
+
+  window.resetMemberPw = async function(docId, memberName) {
+    const newPw = prompt(`${memberName}님의 새 비밀번호를 입력해주세요. (예: 0000 또는 1234)`);
+    if (newPw === null) return;
+    const trimmed = newPw.trim();
+    if (!trimmed) return showToast('비밀번호를 비워둘 수 없습니다.');
+
+    try {
+      await updateDoc(doc(db, 'members', docId), { password: trimmed });
+      showToast(`${memberName}님의 비밀번호가 변경되었습니다.`);
+      loadMembers();
+    } catch (err) {
+      showToast('비밀번호 변경 중 오류가 발생했습니다.');
+      console.error(err);
+    }
+  };
+
+  // 6. 시즌 랭킹
+  window.openRanking = function() {
+    selectedResortForPersonal = null;
+    showView('viewRanking');
+    loadRankingData();
+  };
+
+  window.selectRankMonth = function(m) {
+    selectedRankMonth = m;
+    document.querySelectorAll('#rankMonthGroup .chip').forEach(el => {
+      el.classList.toggle('active', el.dataset.val === m);
+    });
+    renderRanking();
+  };
+
+  window.toggleResortPersonal = function(resortName) {
+    selectedResortForPersonal = (selectedResortForPersonal === resortName) ? null : resortName;
+    renderRanking();
+  };
+
+  window.loadRankingData = async function() {
+    document.getElementById('rankUserList').innerHTML = '<div style="text-align:center;color:#6b7280;padding:12px;">집계 중...</div>';
+    document.getElementById('rankResortList').innerHTML = '<div style="text-align:center;color:#6b7280;padding:12px;">집계 중...</div>';
+    document.getElementById('rankGearList').innerHTML = '<div style="text-align:center;color:#6b7280;padding:12px;">집계 중...</div>';
+    try {
+      const snap = await getDocs(collection(db, 'schedules'));
+      allSchedules = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderRanking();
+    } catch (err) {
+      document.getElementById('rankUserList').innerHTML = '<div style="text-align:center;color:#dc2626;padding:12px;">불러오기 실패</div>';
+      document.getElementById('rankResortList').innerHTML = '';
+      document.getElementById('rankGearList').innerHTML = '';
+    }
+  };
+
+  window.renderRanking = function() {
+    const todayStr = getTodayStr();
+    const monthLabel = selectedRankMonth === 'ALL' ? '시즌 전체' : `${parseInt(selectedRankMonth, 10)}월`;
+    document.getElementById('rankUserTitle').textContent = `🔥 ${monthLabel} 출격왕 TOP`;
+    document.getElementById('rankResortTitle').textContent = `🏔️ ${monthLabel} 인기 스키장`;
+    document.getElementById('rankGearTitle').textContent = `🎿 ${monthLabel} 장비별 순위`;
+
+    // 오늘 이전 날짜만 집계
+    const filtered = allSchedules.filter(item => {
+      if (!item.date || item.date >= todayStr) return false;
+      if (selectedRankMonth !== 'ALL') {
+        const m = item.date.split('-')[1];
+        if (m !== selectedRankMonth) return false;
+      }
+      return true;
+    });
+
+    const userEl = document.getElementById('rankUserList');
+    const resortEl = document.getElementById('rankResortList');
+    const gearEl = document.getElementById('rankGearList');
+    const personalBox = document.getElementById('rankResortPersonalBox');
+
+    if (filtered.length === 0) {
+      userEl.innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">해당 기간에 집계된 출격 기록이 없습니다.</div>';
+      resortEl.innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">해당 기간에 집계된 스키장 기록이 없습니다.</div>';
+      gearEl.innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">해당 기간에 집계된 장비 기록이 없습니다.</div>';
+      personalBox.classList.add('hidden');
+      return;
+    }
+
+    const userCounts = {};
+    const resortCounts = {};
+    const resortUserCounts = {};
+    const gearCounts = { '🏂 스노우보드': 0, '⛷️ 스키': 0, '🎿 기타': 0 };
+
+    filtered.forEach(item => {
+      if (item.name) userCounts[item.name] = (userCounts[item.name] || 0) + 1;
+      if (item.resort) {
+        resortCounts[item.resort] = (resortCounts[item.resort] || 0) + 1;
+        if (item.name) {
+          if (!resortUserCounts[item.resort]) resortUserCounts[item.resort] = {};
+          resortUserCounts[item.resort][item.name] = (resortUserCounts[item.resort][item.name] || 0) + 1;
+        }
+      }
+
+      if (item.gear === '⛷️') gearCounts['⛷️ 스키'] += 1;
+      else if (item.gear === '🎿') gearCounts['🎿 기타'] += 1;
+      else gearCounts['🏂 스노우보드'] += 1;
+    });
+
+    const medals = ['🥇', '🥈', '🥉'];
+    const totalTrips = filtered.length;
+
+    // 1) 출격왕 TOP 10
+    const sortedUsers = Object.entries(userCounts)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'))
+      .slice(0, 10);
+    const maxUserCount = sortedUsers[0][1];
+
+    let userHtml = '';
+    sortedUsers.forEach(([name, count], idx) => {
+      const pct = Math.round((count / maxUserCount) * 100);
+      const topCls = idx < 3 ? `top${idx + 1}` : '';
+      const rankLabel = idx < 3 ? medals[idx] : `${idx + 1}위`;
+      userHtml += `
+        <div class="rank-row ${topCls}">
+          <div class="rank-num">${rankLabel}</div>
+          <div class="rank-info">
+            <div class="rank-name-row">
+              <span>${escapeHtml(name)}</span>
+              <span class="rank-count">${count}회</span>
+            </div>
+            <div class="rank-bar-bg">
+              <div class="rank-bar-fill" style="width:${pct}%;"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+    userEl.innerHTML = userHtml;
+
+    // 2) 인기 스키장 순위 (클릭 시 스키장별 개인 랭킹 표시)
+    const sortedResorts = Object.entries(resortCounts)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'));
+    const maxResortCount = sortedResorts[0][1];
+
+    let resortHtml = '';
+    sortedResorts.forEach(([resort, count], idx) => {
+      const barPct = Math.round((count / maxResortCount) * 100);
+      const sharePct = Math.round((count / totalTrips) * 100);
+      const topCls = idx < 3 ? `top${idx + 1}` : '';
+      const rankLabel = idx < 3 ? medals[idx] : `${idx + 1}위`;
+      const isSelected = selectedResortForPersonal === resort;
+      const resortEsc = escapeHtml(resort);
+      resortHtml += `
+        <div class="rank-row clickable ${topCls}" onclick="toggleResortPersonal('${resortEsc}')" style="${isSelected ? 'outline:2px solid var(--primary);' : ''}">
+          <div class="rank-num">${rankLabel}</div>
+          <div class="rank-info">
+            <div class="rank-name-row">
+              <span>${resortEsc} ${isSelected ? '▼' : '▸'}</span>
+              <span class="rank-count">${count}회 (${sharePct}%)</span>
+            </div>
+            <div class="rank-bar-bg">
+              <div class="rank-bar-fill" style="width:${barPct}%; background:#0ea5e9;"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+    resortEl.innerHTML = resortHtml;
+
+    // 선택된 스키장의 개인 랭킹 렌더
+    if (selectedResortForPersonal && resortCounts[selectedResortForPersonal]) {
+      const rName = selectedResortForPersonal;
+      const pMap = resortUserCounts[rName] || {};
+      const sortedPersonal = Object.entries(pMap)
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'));
+      const maxPersonal = sortedPersonal.length > 0 ? sortedPersonal[0][1] : 1;
+
+      let pHtml = `
+        <div class="resort-detail-title">
+          <span>👤 ${escapeHtml(rName)} 개인 랭킹 (${monthLabel})</span>
+          <button type="button" class="btn-sm" onclick="toggleResortPersonal('${escapeHtml(rName)}')">닫기</button>
+        </div>
+      `;
+      sortedPersonal.forEach(([pName, pCount], idx) => {
+        const pPct = Math.round((pCount / maxPersonal) * 100);
+        const pRank = idx < 3 ? medals[idx] : `${idx + 1}위`;
+        pHtml += `
+          <div class="rank-row" style="margin-bottom:6px; background:#fff;">
+            <div class="rank-num">${pRank}</div>
+            <div class="rank-info">
+              <div class="rank-name-row">
+                <span>${escapeHtml(pName)}</span>
+                <span class="rank-count">${pCount}회</span>
+              </div>
+              <div class="rank-bar-bg">
+                <div class="rank-bar-fill" style="width:${pPct}%; background:#6366f1;"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      personalBox.innerHTML = pHtml;
+      personalBox.classList.remove('hidden');
+    } else {
+      selectedResortForPersonal = null;
+      personalBox.classList.add('hidden');
+      personalBox.innerHTML = '';
+    }
+
+    // 3) 장비별(스노우보드 / 스키 / 기타) 순위
+    const sortedGears = Object.entries(gearCounts)
+      .sort((a, b) => b[1] - a[1]);
+    const maxGearCount = Math.max(sortedGears[0][1], 1);
+
+    let gearHtml = '';
+    sortedGears.forEach(([gearLabel, count], idx) => {
+      const barPct = Math.round((count / maxGearCount) * 100);
+      const sharePct = Math.round((count / totalTrips) * 100);
+      const topCls = idx < 3 && count > 0 ? `top${idx + 1}` : '';
+      const rankLabel = idx < 3 && count > 0 ? medals[idx] : `${idx + 1}위`;
+      gearHtml += `
+        <div class="rank-row ${topCls}">
+          <div class="rank-num">${rankLabel}</div>
+          <div class="rank-info">
+            <div class="rank-name-row">
+              <span>${escapeHtml(gearLabel)}</span>
+              <span class="rank-count">${count}회 (${sharePct}%)</span>
+            </div>
+            <div class="rank-bar-bg">
+              <div class="rank-bar-fill" style="width:${barPct}%; background:#10b981;"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+    gearEl.innerHTML = gearHtml;
+  };
+
+  function getTodayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  // 앱 시작 시 저장된 아이디 및 자동 로그인 복원
+  try {
+    const savedId = localStorage.getItem('allride_saved_id') || getCookie('allride_saved_id');
+    if (savedId) document.getElementById('loginName').value = savedId;
+
+    const saved = localStorage.getItem('allride_user') || getCookie('allride_user');
+    if (saved) {
+      currentUser = JSON.parse(saved);
+      enterHome();
+    }
+  } catch (e) {}
+</script>
+</body>
+</html>
