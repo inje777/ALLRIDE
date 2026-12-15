@@ -26,7 +26,7 @@
 
     .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding: 12px 16px; background: var(--card); border-radius: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
     .header h1 { font-size: 17px; font-weight: 800; color: var(--primary); }
-    .user-badge { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+    .user-badge { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
     .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; border: 1px solid var(--border); background: #fff; cursor: pointer; color: var(--text); }
 
     .card { background: var(--card); border-radius: 16px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 14px; }
@@ -80,6 +80,7 @@
     .person-name { font-weight: 800; font-size: 14px; }
     .person-meta { font-size: 12px; color: #4b5563; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .kakao-chip { background: #fee500; color: #3c1e1e; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+    .openchat-chip { background: #dbeafe; color: #1d4ed8; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; }
     .action-btns { display: flex; gap: 5px; flex-shrink: 0; }
     .btn-edit { background: #e0e7ff; color: #3b5bdb; border: none; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .btn-cancel { background: #fee2e2; color: #dc2626; border: none; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
@@ -111,6 +112,7 @@
     <h1>🏂 ALLRIDE 26/27</h1>
     <div class="user-badge">
       <span id="headerUserName"></span>
+      <button class="btn-sm" onclick="openProfileEdit()">정보수정</button>
       <button class="btn-sm" onclick="logout()">로그아웃</button>
     </div>
   </div>
@@ -118,11 +120,11 @@
   <!-- 1. 로그인 / 신규가입 -->
   <div id="viewLogin" class="card">
     <div class="card-title">🏂 ALLRIDE 출격부 (26/27)</div>
-    <p style="font-size:13px; color:#6b7280; margin-bottom:16px;">이름과 비밀번호로 입장하세요. 처음 방문하시면 기본 정보가 저장되어 다음부터 자동완성됩니다.</p>
+    <p style="font-size:13px; color:#6b7280; margin-bottom:16px;">실명과 비밀번호로 입장하세요. 처음 방문하시면 기본 정보가 저장되어 다음부터 자동완성됩니다.</p>
 
     <form onsubmit="event.preventDefault(); submitLogin();">
       <div class="field">
-        <label>이름 (ID)</label>
+        <label>이름 (실명 기준 ID)</label>
         <input type="text" id="loginName" name="username" autocomplete="username" placeholder="예: 홍길동">
       </div>
       <div class="field">
@@ -141,10 +143,14 @@
     </form>
 
     <div id="signupExtra" class="hidden" style="border-top:1px solid #e5e7eb; padding-top:14px; margin-top:14px;">
-      <p style="font-size:13px; color:#3b5bdb; font-weight:700; margin-bottom:12px;">✨ 첫 방문이시네요! 자동완성용 기본 정보를 입력해주세요.</p>
+      <p style="font-size:13px; color:#3b5bdb; font-weight:700; margin-bottom:12px;">✨ 첫 방문이시네요! 닉네임 대신 실명을 확인한 뒤 기본 정보를 입력해주세요.</p>
       <div class="field">
         <label>카카오톡 ID <small>(선택)</small></label>
         <input type="text" id="signupKakao" placeholder="카풀 연락용 카톡 ID">
+      </div>
+      <div class="field">
+        <label>1:1 오픈톡 주소 <small>(선택 · 카풀 가능 시 연결)</small></label>
+        <input type="text" id="signupOpenChat" placeholder="https://open.kakao.com/o/...">
       </div>
       <div class="field">
         <label>주로 타는것</label>
@@ -173,7 +179,7 @@
       <div class="menu-card" onclick="openBoard()">
         <div class="menu-icon">📅</div>
         <div class="menu-title">출격부 확인하기</div>
-        <div class="menu-desc">날짜·스키장별 현황 확인 및 내 일정 수정·취소</div>
+        <div class="menu-desc">날짜·스키장별 현황 확인 및 카풀 가능 오픈톡 연결</div>
       </div>
       <div class="menu-card" onclick="openRanking()">
         <div class="menu-icon">🏆</div>
@@ -183,7 +189,7 @@
       <div id="adminMenuBtn" class="menu-card hidden" onclick="openMembers()" style="border-color: #f59e0b; background: #fffbeb;">
         <div class="menu-icon">⚙️</div>
         <div class="menu-title">회원 관리 (관리자)</div>
-        <div class="menu-desc">회원 목록·비밀번호 확인 및 초기화</div>
+        <div class="menu-desc">아이디 변경·비번 초기화·계정 삭제</div>
       </div>
     </div>
   </div>
@@ -326,6 +332,42 @@
     </div>
   </div>
 
+  <!-- 7. 내 정보 수정 -->
+  <div id="viewProfile" class="hidden">
+    <button class="btn-back" onclick="showView('viewHome')">← 첫 화면으로</button>
+    <div class="card">
+      <div class="card-title">✏️ 내 정보 수정</div>
+      <div class="field">
+        <label>이름 (ID)</label>
+        <input type="text" id="profName" disabled style="background:#f3f4f6; color:#6b7280;">
+      </div>
+      <div class="field">
+        <label>카카오톡 ID <small>(오타 수정 가능)</small></label>
+        <input type="text" id="profKakao" placeholder="카풀 연락용 카톡 ID">
+      </div>
+      <div class="field">
+        <label>1:1 오픈톡 주소 <small>(선택 · 카풀 가능 시 연결)</small></label>
+        <input type="text" id="profOpenChat" placeholder="https://open.kakao.com/o/...">
+      </div>
+      <div class="field">
+        <label>주로 타는것</label>
+        <div class="chip-group" id="profGearGroup">
+          <div class="chip" data-val="🏂">🏂 스노우보드</div>
+          <div class="chip" data-val="⛷️">⛷️ 스키</div>
+          <div class="chip" data-val="🎿">🎿 기타</div>
+        </div>
+      </div>
+      <div class="field">
+        <label>기본 출발 또는 복귀지역 <small>(두 글자 또는 시즌방)</small></label>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="profRegion" placeholder="예: 시즌방, 안산, 서울">
+          <button type="button" class="btn-sm" style="white-space:nowrap;" onclick="document.getElementById('profRegion').value='시즌방'">시즌방</button>
+        </div>
+      </div>
+      <button type="button" class="btn-primary" id="btnSaveProfile" onclick="submitProfileEdit()">수정 내용 저장</button>
+    </div>
+  </div>
+
 </div>
 <div id="toast" class="toast"></div>
 
@@ -335,15 +377,15 @@
 
   // =========================================================================
   // ★여기에 빼둔 firebaseConfig 붙여넣기★
-const firebaseConfig = {
-  apiKey: "AIzaSyDlQU4FSKluJ2Ynv8GLJSdcNiFAzICeOmg",
-  authDomain: "allride-2627.firebaseapp.com",
-  projectId: "allride-2627",
-  storageBucket: "allride-2627.firebasestorage.app",
-  messagingSenderId: "1062275843224",
-  appId: "1:1062275843224:web:c4550bfbb37283e143fced",
-  measurementId: "G-01PK5X56T3"
-};
+   const firebaseConfig = {
+    apiKey: "AIzaSyDlQU4FSKluJ2Ynv8GLJSdcNiFAzICeOmg",
+    authDomain: "allride-2627.firebaseapp.com",
+    projectId: "allride-2627",
+    storageBucket: "allride-2627.firebasestorage.app",
+    messagingSenderId: "1062275843224",
+    appId: "1:1062275843224:web:c4550bfbb37283e143fced",
+    measurementId: "G-01PK5X56T3"
+   };
   // =========================================================================
 
   const app = initializeApp(firebaseConfig);
@@ -353,6 +395,7 @@ const firebaseConfig = {
   const DAYS_KR = ['일', '월', '화', '수', '목', '금', '토'];
   let currentUser = null;
   let allSchedules = [];
+  let memberOpenChatMap = {};
   let showPast = false;
   let editingDocId = null;
   let selectedRankMonth = 'ALL';
@@ -386,6 +429,29 @@ const firebaseConfig = {
     }
   }
 
+  function normalizeOpenChatUrl(raw) {
+    const val = String(raw || '').trim();
+    if (!val) return '';
+    if (/^https?:\/\//i.test(val)) return val;
+    return 'https://' + val;
+  }
+
+  function getPersonOpenChatUrl(person) {
+    if (person && person.openChatUrl) return normalizeOpenChatUrl(person.openChatUrl);
+    if (person && person.name && memberOpenChatMap[person.name]) {
+      return normalizeOpenChatUrl(memberOpenChatMap[person.name]);
+    }
+    return '';
+  }
+
+  window.openCarpoolChat = function(personName, encodedUrl) {
+    const url = decodeURIComponent(encodedUrl || '');
+    if (!url) {
+      return showToast(`${personName}님의 오픈톡 주소가 등록되어 있지 않습니다.`);
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
   initChips();
 
   function initChips() {
@@ -409,7 +475,7 @@ const firebaseConfig = {
       }
     });
 
-    ['signupGearGroup', 'gearGroup', 'carpoolGroup'].forEach(id => {
+    ['signupGearGroup', 'gearGroup', 'carpoolGroup', 'profGearGroup'].forEach(id => {
       document.querySelectorAll('#' + id + ' .chip').forEach(el => {
         el.onclick = () => selectSingle(id, el.dataset.val);
       });
@@ -432,7 +498,7 @@ const firebaseConfig = {
   }
 
   window.showView = function(id) {
-    ['viewLogin', 'viewHome', 'viewRegister', 'viewBoard', 'viewMembers', 'viewRanking'].forEach(v => {
+    ['viewLogin', 'viewHome', 'viewRegister', 'viewBoard', 'viewMembers', 'viewRanking', 'viewProfile'].forEach(v => {
       document.getElementById(v).classList.toggle('hidden', v !== id);
     });
     document.getElementById('topHeader').classList.toggle('hidden', id === 'viewLogin');
@@ -459,7 +525,13 @@ const firebaseConfig = {
       if (snap.exists()) {
         const data = snap.data();
         if (data.password === pw) {
-          currentUser = { name, kakaoId: data.kakaoId || '', defaultGear: data.defaultGear || '🏂', defaultRegion: data.defaultRegion || '' };
+          currentUser = {
+            name,
+            kakaoId: data.kakaoId || '',
+            openChatUrl: data.openChatUrl || '',
+            defaultGear: data.defaultGear || '🏂',
+            defaultRegion: data.defaultRegion || ''
+          };
           saveLoginSession(currentUser);
           enterHome();
         } else {
@@ -483,6 +555,7 @@ const firebaseConfig = {
     const name = document.getElementById('loginName').value.trim();
     const pw = document.getElementById('loginPw').value.trim();
     const kakaoId = document.getElementById('signupKakao').value.trim();
+    const openChatUrl = normalizeOpenChatUrl(document.getElementById('signupOpenChat').value);
     const defaultGear = getSelectedSingle('signupGearGroup');
     const defaultRegion = document.getElementById('signupRegion').value.trim();
 
@@ -491,9 +564,9 @@ const firebaseConfig = {
 
     try {
       await setDoc(doc(db, 'members', name), {
-        name, password: pw, kakaoId, defaultGear, defaultRegion, createdAt: new Date().toISOString()
+        name, password: pw, kakaoId, openChatUrl, defaultGear, defaultRegion, createdAt: new Date().toISOString()
       });
-      currentUser = { name, kakaoId, defaultGear, defaultRegion };
+      currentUser = { name, kakaoId, openChatUrl, defaultGear, defaultRegion };
       saveLoginSession(currentUser);
       showToast('환영합니다, ' + name + '님!');
       enterHome();
@@ -581,6 +654,7 @@ const firebaseConfig = {
     const region = document.getElementById('regRegion').value.trim();
     const carpool = getSelectedSingle('carpoolGroup');
     const kakaoId = document.getElementById('regKakao').value.trim();
+    const openChatUrl = normalizeOpenChatUrl(currentUser.openChatUrl || '');
 
     if (!startDate) return showToast('출격 날짜를 선택해주세요.');
     if (!resort) return showToast('스키장을 선택해주세요.');
@@ -595,7 +669,7 @@ const firebaseConfig = {
       btn.textContent = '수정 중...';
       try {
         await updateDoc(doc(db, 'schedules', editingDocId), {
-          date: startDate, resort, gear, times, region, carpool, kakaoId
+          date: startDate, resort, gear, times, region, carpool, kakaoId, openChatUrl
         });
         editingDocId = null;
         showToast('출격 일정이 수정되었습니다!');
@@ -634,7 +708,7 @@ const firebaseConfig = {
         if (myDates.has(dateStr)) continue;
 
         await addDoc(collection(db, 'schedules'), {
-          date: dateStr, name: currentUser.name, resort, gear, times, region, carpool, kakaoId, createdAt: new Date().toISOString()
+          date: dateStr, name: currentUser.name, resort, gear, times, region, carpool, kakaoId, openChatUrl, createdAt: new Date().toISOString()
         });
         added++;
       }
@@ -662,8 +736,17 @@ const firebaseConfig = {
   window.loadBoardData = async function() {
     document.getElementById('boardContainer').innerHTML = '<div class="card" style="text-align:center;color:#6b7280;">불러오는 중...</div>';
     try {
-      const snap = await getDocs(collection(db, 'schedules'));
-      allSchedules = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const [schedSnap, memSnap] = await Promise.all([
+        getDocs(collection(db, 'schedules')),
+        getDocs(collection(db, 'members'))
+      ]);
+      memberOpenChatMap = {};
+      memSnap.forEach(d => {
+        const mData = d.data();
+        const key = mData.name || d.id;
+        if (mData.openChatUrl) memberOpenChatMap[key] = mData.openChatUrl;
+      });
+      allSchedules = schedSnap.docs.map(d => ({ id: d.id, ...d.data() }));
       renderBoard();
     } catch (err) {
       document.getElementById('boardContainer').innerHTML = '<div class="card" style="text-align:center;color:#dc2626;">불러오기 실패</div>';
@@ -730,9 +813,16 @@ const firebaseConfig = {
           else if (person.carpool === '편도') rowCls += ' carpool-oneway';
           else if (person.carpool === '카풀요청') rowCls += ' carpool-req';
 
+          const isCarpoolOk = person.carpool === '가능';
+          const chatUrl = isCarpoolOk ? getPersonOpenChatUrl(person) : '';
+          const rowClickAttr = isCarpoolOk
+            ? `onclick="openCarpoolChat('${escapeHtml(person.name)}', '${encodeURIComponent(chatUrl)}')"`
+            : '';
+          const rowStyle = isCarpoolOk ? 'cursor:pointer;' : '';
+
           const isMine = currentUser && (person.name === currentUser.name || currentUser.name === 'allride');
           html += `
-            <div class="${rowCls}">
+            <div class="${rowCls}" ${rowClickAttr} style="${rowStyle}">
               <div class="person-main">
                 <div class="person-top">
                   <span class="person-name">${escapeHtml(person.name)}</span>
@@ -743,9 +833,10 @@ const firebaseConfig = {
                   <span>📍${escapeHtml(person.region)}</span>
                   <span>🚗${escapeHtml(person.carpool)}</span>
                   ${person.kakaoId ? `<span class="kakao-chip">💬 ${escapeHtml(person.kakaoId)}</span>` : ''}
+                  ${isCarpoolOk ? `<span class="openchat-chip">${chatUrl ? '🔗 오픈톡 연결' : '오픈톡 미등록'}</span>` : ''}
                 </div>
               </div>
-              ${isMine ? `<div class="action-btns"><button class="btn-edit" onclick="openEdit('${person.id}')">수정</button><button class="btn-cancel" onclick="confirmCancel('${person.id}', '${dStr}', '${escapeHtml(resort)}')">취소</button></div>` : ''}
+              ${isMine ? `<div class="action-btns" onclick="event.stopPropagation();"><button class="btn-edit" onclick="openEdit('${person.id}')">수정</button><button class="btn-cancel" onclick="confirmCancel('${person.id}', '${dStr}', '${escapeHtml(resort)}')">취소</button></div>` : ''}
             </div>
           `;
         });
@@ -783,7 +874,7 @@ const firebaseConfig = {
     try {
       const snap = await getDocs(collection(db, 'members'));
       allMembers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      allMembers.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+      allMembers.sort((a, b) => (a.name || a.id || '').localeCompare(b.name || b.id || '', 'ko'));
       renderMembers();
     } catch (err) {
       document.getElementById('memberListContainer').innerHTML = '<div style="text-align:center;color:#dc2626;padding:16px;">불러오기 실패</div>';
@@ -793,7 +884,7 @@ const firebaseConfig = {
   window.renderMembers = function() {
     const container = document.getElementById('memberListContainer');
     const keyword = document.getElementById('memberSearch').value.trim().toLowerCase();
-    const list = allMembers.filter(m => !keyword || (m.name || '').toLowerCase().includes(keyword));
+    const list = allMembers.filter(m => !keyword || (m.name || m.id || '').toLowerCase().includes(keyword));
 
     if (list.length === 0) {
       container.innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">검색된 회원이 없습니다.</div>';
@@ -802,10 +893,16 @@ const firebaseConfig = {
 
     let html = `<div style="font-size:12px;color:#6b7280;margin-bottom:10px;">총 ${list.length}명</div>`;
     list.forEach(m => {
-      const nameEsc = escapeHtml(m.name || m.id);
+      const oldId = m.id;
+      const displayName = m.name || oldId;
+      const nameEsc = escapeHtml(displayName);
+      const idEsc = escapeHtml(oldId);
       const pwEsc = escapeHtml(m.password || '');
       const kakaoEsc = escapeHtml(m.kakaoId || '-');
       const regionEsc = escapeHtml(m.defaultRegion || '-');
+      const hasOpenChat = !!m.openChatUrl;
+      const isAdminAccount = oldId === 'allride';
+
       html += `
         <div class="person-row">
           <div class="person-main">
@@ -817,15 +914,56 @@ const firebaseConfig = {
               <span>${escapeHtml(m.defaultGear || '')}</span>
               <span>📍${regionEsc}</span>
               <span>💬${kakaoEsc}</span>
+              ${hasOpenChat ? `<span class="openchat-chip">🔗 오픈톡 등록됨</span>` : ''}
             </div>
           </div>
-          <div class="action-btns">
-            <button class="btn-edit" onclick="resetMemberPw('${escapeHtml(m.id)}', '${nameEsc}')">비번변경</button>
+          <div class="action-btns" style="flex-wrap:wrap; justify-content:flex-end;">
+            <button class="btn-edit" onclick="renameMemberId('${idEsc}', '${nameEsc}')">아이디변경</button>
+            <button class="btn-edit" onclick="resetMemberPw('${idEsc}', '${nameEsc}')">비번변경</button>
+            ${!isAdminAccount ? `<button class="btn-cancel" onclick="deleteMemberAccount('${idEsc}', '${nameEsc}')">계정삭제</button>` : ''}
           </div>
         </div>
       `;
     });
     container.innerHTML = html;
+  };
+
+  window.renameMemberId = async function(oldId, oldName) {
+    if (oldId === 'allride') return showToast('관리자(allride) 계정은 변경할 수 없습니다.');
+    const nextNameRaw = prompt(`'${oldName}' 회원의 새 이름(아이디)을 입력해주세요.`);
+    if (nextNameRaw === null) return;
+    const nextName = nextNameRaw.trim();
+    if (!nextName) return showToast('새 아이디를 입력해주세요.');
+    if (nextName === oldId) return showToast('기존 아이디와 동일합니다.');
+
+    const targetSnap = await getDoc(doc(db, 'members', nextName));
+    if (targetSnap.exists()) {
+      return showToast(`'${nextName}' 아이디가 이미 존재합니다.`);
+    }
+
+    try {
+      const oldSnap = await getDoc(doc(db, 'members', oldId));
+      if (!oldSnap.exists()) return showToast('기존 회원 정보를 찾을 수 없습니다.');
+
+      const oldData = oldSnap.data();
+      await setDoc(doc(db, 'members', nextName), {
+        ...oldData,
+        name: nextName,
+        updatedAt: new Date().toISOString()
+      });
+      await deleteDoc(doc(db, 'members', oldId));
+
+      const schedSnap = await getDocs(query(collection(db, 'schedules'), where('name', '==', oldId)));
+      for (const sDoc of schedSnap.docs) {
+        await updateDoc(doc(db, 'schedules', sDoc.id), { name: nextName });
+      }
+
+      showToast(`'${oldName}' → '${nextName}' 변경 완료!`);
+      loadMembers();
+    } catch (err) {
+      showToast('아이디 변경 중 오류가 발생했습니다.');
+      console.error(err);
+    }
   };
 
   window.resetMemberPw = async function(docId, memberName) {
@@ -840,6 +978,20 @@ const firebaseConfig = {
       loadMembers();
     } catch (err) {
       showToast('비밀번호 변경 중 오류가 발생했습니다.');
+      console.error(err);
+    }
+  };
+
+  window.deleteMemberAccount = async function(docId, memberName) {
+    if (docId === 'allride') return showToast('관리자 계정은 삭제할 수 없습니다.');
+    if (!confirm(`'${memberName}' 회원의 계정을 삭제하시겠습니까?\n(등록된 출격 일정은 유지됩니다.)`)) return;
+
+    try {
+      await deleteDoc(doc(db, 'members', docId));
+      showToast(`'${memberName}' 계정이 삭제되었습니다.`);
+      loadMembers();
+    } catch (err) {
+      showToast('계정 삭제 중 오류가 발생했습니다.');
       console.error(err);
     }
   };
@@ -892,7 +1044,6 @@ const firebaseConfig = {
     document.getElementById('rankResortTitle').textContent = `🏔️ ${monthLabel} 인기 스키장`;
     document.getElementById('rankGearTitle').textContent = `🎿 ${monthLabel} 장비별 순위`;
 
-    // 오늘 이전 날짜만 집계
     const filtered = allSchedules.filter(item => {
       if (!item.date || item.date >= todayStr) return false;
       if (selectedRankMonth !== 'ALL') {
@@ -1108,6 +1259,67 @@ const firebaseConfig = {
       selectedGearForPersonal = null;
       gearPersonalBox.classList.add('hidden');
       gearPersonalBox.innerHTML = '';
+    }
+  };
+
+  // 7. 내 정보 수정
+  window.openProfileEdit = async function() {
+    if (!currentUser) return;
+    document.getElementById('profName').value = currentUser.name;
+    document.getElementById('profKakao').value = currentUser.kakaoId || '';
+    document.getElementById('profOpenChat').value = currentUser.openChatUrl || '';
+    document.getElementById('profRegion').value = currentUser.defaultRegion || '';
+    selectSingle('profGearGroup', currentUser.defaultGear || '🏂');
+
+    try {
+      const snap = await getDoc(doc(db, 'members', currentUser.name));
+      if (snap.exists()) {
+        const d = snap.data();
+        document.getElementById('profKakao').value = d.kakaoId || '';
+        document.getElementById('profOpenChat').value = d.openChatUrl || '';
+        document.getElementById('profRegion').value = d.defaultRegion || '';
+        selectSingle('profGearGroup', d.defaultGear || '🏂');
+      }
+    } catch (e) {}
+
+    showView('viewProfile');
+  };
+
+  window.submitProfileEdit = async function() {
+    if (!currentUser) return;
+    const kakaoId = document.getElementById('profKakao').value.trim();
+    const openChatUrl = normalizeOpenChatUrl(document.getElementById('profOpenChat').value);
+    const defaultGear = getSelectedSingle('profGearGroup') || '🏂';
+    const defaultRegion = document.getElementById('profRegion').value.trim();
+
+    const btn = document.getElementById('btnSaveProfile');
+    btn.disabled = true; btn.textContent = '저장 중...';
+
+    try {
+      await updateDoc(doc(db, 'members', currentUser.name), {
+        kakaoId, openChatUrl, defaultGear, defaultRegion, updatedAt: new Date().toISOString()
+      });
+
+      currentUser = {
+        ...currentUser,
+        kakaoId,
+        openChatUrl,
+        defaultGear,
+        defaultRegion
+      };
+      if (openChatUrl) memberOpenChatMap[currentUser.name] = openChatUrl;
+
+      const json = JSON.stringify(currentUser);
+      if (localStorage.getItem('allride_user')) localStorage.setItem('allride_user', json);
+      if (getCookie('allride_user')) setCookie('allride_user', json, 365);
+
+      showToast('내 정보가 저장되었습니다!');
+      showView('viewHome');
+    } catch (err) {
+      showToast('정보 수정 중 오류가 발생했습니다.');
+      console.error(err);
+    } finally {
+      btn.disabled = false; btn.textContent = '수정 내용 저장';
     }
   };
 
