@@ -149,7 +149,7 @@
         <input type="text" id="signupKakao" placeholder="카풀 연락용 카톡 ID">
       </div>
       <div class="field">
-        <label>1:1 오픈톡 주소 <small>(선택 · 카풀 가능 시 연결)</small></label>
+        <label>1:1 오픈톡 주소 <small>(선택 · 카풀 가능/편도 시 연결)</small></label>
         <input type="text" id="signupOpenChat" placeholder="https://open.kakao.com/o/...">
       </div>
       <div class="field">
@@ -179,7 +179,7 @@
       <div class="menu-card" onclick="openBoard()">
         <div class="menu-icon">📅</div>
         <div class="menu-title">출격부 확인하기</div>
-        <div class="menu-desc">날짜·스키장별 현황 확인 및 카풀 가능 오픈톡 연결</div>
+        <div class="menu-desc">날짜·스키장별 현황 확인 및 카풀 오픈톡 연결</div>
       </div>
       <div class="menu-card" onclick="openRanking()">
         <div class="menu-icon">🏆</div>
@@ -274,7 +274,7 @@
       </select>
       <div style="display:flex; gap:6px;">
         <button id="btnPastToggle" class="toggle-btn" onclick="togglePast()">예정 일정만</button>
-        <button class="btn-sm" onclick="loadBoardData()">새로고침</button>
+        <button class="btn-sm" onclick="loadBoardData(true)">새로고침</button>
       </div>
     </div>
     <div id="boardContainer">불러오는 중...</div>
@@ -296,7 +296,7 @@
   <div id="viewRanking" class="hidden">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
       <button class="btn-back" style="margin-bottom:0;" onclick="showView('viewHome')">← 첫 화면으로</button>
-      <button class="btn-sm" onclick="loadRankingData()">새로고침</button>
+      <button class="btn-sm" onclick="loadRankingData(true)">새로고침</button>
     </div>
 
     <div class="card" style="padding:14px 16px;">
@@ -346,7 +346,7 @@
         <input type="text" id="profKakao" placeholder="카풀 연락용 카톡 ID">
       </div>
       <div class="field">
-        <label>1:1 오픈톡 주소 <small>(선택 · 카풀 가능 시 연결)</small></label>
+        <label>1:1 오픈톡 주소 <small>(선택 · 카풀 가능/편도 시 연결)</small></label>
         <input type="text" id="profOpenChat" placeholder="https://open.kakao.com/o/...">
       </div>
       <div class="field">
@@ -377,7 +377,7 @@
 
   // =========================================================================
   // ★여기에 빼둔 firebaseConfig 붙여넣기★
-   const firebaseConfig = {
+  const firebaseConfig = {
     apiKey: "AIzaSyDlQU4FSKluJ2Ynv8GLJSdcNiFAzICeOmg",
     authDomain: "allride-2627.firebaseapp.com",
     projectId: "allride-2627",
@@ -385,7 +385,7 @@
     messagingSenderId: "1062275843224",
     appId: "1:1062275843224:web:c4550bfbb37283e143fced",
     measurementId: "G-01PK5X56T3"
-   };
+  };
   // =========================================================================
 
   const app = initializeApp(firebaseConfig);
@@ -393,9 +393,13 @@
 
   const RESORTS = ['휘팍', '용평', '곤지암', '지산', '비발디', '웰팍', '하이원', '무주', '오크벨리', '오투', '강촌', '알펜시아', '기타'];
   const DAYS_KR = ['일', '월', '화', '수', '목', '금', '토'];
+  const CACHE_TTL_MS = 60000; // 60초 메모리 캐시
+
   let currentUser = null;
   let allSchedules = [];
+  let schedulesLoadedAt = 0;
   let memberOpenChatMap = {};
+  let membersLoadedAt = 0;
   let showPast = false;
   let editingDocId = null;
   let selectedRankMonth = 'ALL';
@@ -442,6 +446,34 @@
       return normalizeOpenChatUrl(memberOpenChatMap[person.name]);
     }
     return '';
+  }
+
+  async function fetchSchedulesCached(force = false) {
+    const now = Date.now();
+    if (!force && schedulesLoadedAt > 0 && (now - schedulesLoadedAt) < CACHE_TTL_MS) {
+      return allSchedules;
+    }
+    const snap = await getDocs(collection(db, 'schedules'));
+    allSchedules = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    schedulesLoadedAt = Date.now();
+    return allSchedules;
+  }
+
+  async function fetchMemberOpenChatsCached(force = false) {
+    const now = Date.now();
+    if (!force && membersLoadedAt > 0 && (now - membersLoadedAt) < CACHE_TTL_MS) {
+      return memberOpenChatMap;
+    }
+    const snap = await getDocs(collection(db, 'members'));
+    const nextMap = {};
+    snap.forEach(d => {
+      const mData = d.data();
+      const key = mData.name || d.id;
+      if (mData.openChatUrl) nextMap[key] = mData.openChatUrl;
+    });
+    memberOpenChatMap = nextMap;
+    membersLoadedAt = Date.now();
+    return memberOpenChatMap;
   }
 
   window.openCarpoolChat = function(personName, encodedUrl) {
@@ -508,7 +540,7 @@
     const t = document.getElementById('toast');
     t.textContent = msg;
     t.style.display = 'block';
-    setTimeout(() => { t.style.display = 'none'; }, 2600);
+    setTimeout(() => { t.style.display = 'none'; }, 2400);
   }
 
   // 1. 로그인
@@ -567,6 +599,7 @@
         name, password: pw, kakaoId, openChatUrl, defaultGear, defaultRegion, createdAt: new Date().toISOString()
       });
       currentUser = { name, kakaoId, openChatUrl, defaultGear, defaultRegion };
+      if (openChatUrl) memberOpenChatMap[name] = openChatUrl;
       saveLoginSession(currentUser);
       showToast('환영합니다, ' + name + '님!');
       enterHome();
@@ -668,9 +701,10 @@
     if (editingDocId) {
       btn.textContent = '수정 중...';
       try {
-        await updateDoc(doc(db, 'schedules', editingDocId), {
-          date: startDate, resort, gear, times, region, carpool, kakaoId, openChatUrl
-        });
+        const patch = { date: startDate, resort, gear, times, region, carpool, kakaoId, openChatUrl };
+        await updateDoc(doc(db, 'schedules', editingDocId), patch);
+        allSchedules = allSchedules.map(s => s.id === editingDocId ? { ...s, ...patch } : s);
+        schedulesLoadedAt = Date.now();
         editingDocId = null;
         showToast('출격 일정이 수정되었습니다!');
         openBoard();
@@ -701,22 +735,28 @@
       const snap = await getDocs(q);
       const myDates = new Set(snap.docs.map(d => d.data().date));
 
-      let added = 0;
+      const tasks = [];
+      const createdAt = new Date().toISOString();
       for (let d = 0; d < diffDays; d++) {
         const dt = new Date(sDate.getFullYear(), sDate.getMonth(), sDate.getDate() + d);
         const dateStr = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
         if (myDates.has(dateStr)) continue;
 
-        await addDoc(collection(db, 'schedules'), {
-          date: dateStr, name: currentUser.name, resort, gear, times, region, carpool, kakaoId, openChatUrl, createdAt: new Date().toISOString()
-        });
-        added++;
+        const payload = {
+          date: dateStr, name: currentUser.name, resort, gear, times, region, carpool, kakaoId, openChatUrl, createdAt
+        };
+        tasks.push(
+          addDoc(collection(db, 'schedules'), payload).then(ref => ({ id: ref.id, ...payload }))
+        );
       }
 
-      if (added === 0) {
+      if (tasks.length === 0) {
         showToast('선택한 날짜에 이미 등록된 일정이 있습니다.');
       } else {
-        showToast(added + '일 일정이 등록되었습니다!');
+        const addedDocs = await Promise.all(tasks);
+        allSchedules = allSchedules.concat(addedDocs);
+        schedulesLoadedAt = Date.now();
+        showToast(addedDocs.length + '일 일정이 등록되었습니다!');
         showView('viewHome');
       }
     } catch (err) {
@@ -730,23 +770,18 @@
   // 4. 출격부 확인
   window.openBoard = function() {
     showView('viewBoard');
-    loadBoardData();
+    loadBoardData(false);
   };
 
-  window.loadBoardData = async function() {
-    document.getElementById('boardContainer').innerHTML = '<div class="card" style="text-align:center;color:#6b7280;">불러오는 중...</div>';
+  window.loadBoardData = async function(force = true) {
+    if (force || allSchedules.length === 0) {
+      document.getElementById('boardContainer').innerHTML = '<div class="card" style="text-align:center;color:#6b7280;">불러오는 중...</div>';
+    }
     try {
-      const [schedSnap, memSnap] = await Promise.all([
-        getDocs(collection(db, 'schedules')),
-        getDocs(collection(db, 'members'))
+      await Promise.all([
+        fetchSchedulesCached(force),
+        fetchMemberOpenChatsCached(force)
       ]);
-      memberOpenChatMap = {};
-      memSnap.forEach(d => {
-        const mData = d.data();
-        const key = mData.name || d.id;
-        if (mData.openChatUrl) memberOpenChatMap[key] = mData.openChatUrl;
-      });
-      allSchedules = schedSnap.docs.map(d => ({ id: d.id, ...d.data() }));
       renderBoard();
     } catch (err) {
       document.getElementById('boardContainer').innerHTML = '<div class="card" style="text-align:center;color:#dc2626;">불러오기 실패</div>';
@@ -813,12 +848,12 @@
           else if (person.carpool === '편도') rowCls += ' carpool-oneway';
           else if (person.carpool === '카풀요청') rowCls += ' carpool-req';
 
-          const isCarpoolOk = person.carpool === '가능' || person.carpool === '편도';
-          const chatUrl = isCarpoolOk ? getPersonOpenChatUrl(person) : '';
-          const rowClickAttr = isCarpoolOk
+          const isCarpoolConnect = person.carpool === '가능' || person.carpool === '편도';
+          const chatUrl = isCarpoolConnect ? getPersonOpenChatUrl(person) : '';
+          const rowClickAttr = isCarpoolConnect
             ? `onclick="openCarpoolChat('${escapeHtml(person.name)}', '${encodeURIComponent(chatUrl)}')"`
             : '';
-          const rowStyle = isCarpoolOk ? 'cursor:pointer;' : '';
+          const rowStyle = isCarpoolConnect ? 'cursor:pointer;' : '';
 
           const isMine = currentUser && (person.name === currentUser.name || currentUser.name === 'allride');
           html += `
@@ -833,7 +868,7 @@
                   <span>📍${escapeHtml(person.region)}</span>
                   <span>🚗${escapeHtml(person.carpool)}</span>
                   ${person.kakaoId ? `<span class="kakao-chip">💬 ${escapeHtml(person.kakaoId)}</span>` : ''}
-                  ${isCarpoolOk ? `<span class="openchat-chip">${chatUrl ? '🔗 오픈톡 연결' : '오픈톡 미등록'}</span>` : ''}
+                  ${isCarpoolConnect ? `<span class="openchat-chip">${chatUrl ? '🔗 오픈톡 연결' : '오픈톡 미등록'}</span>` : ''}
                 </div>
               </div>
               ${isMine ? `<div class="action-btns" onclick="event.stopPropagation();"><button class="btn-edit" onclick="openEdit('${person.id}')">수정</button><button class="btn-cancel" onclick="confirmCancel('${person.id}', '${dStr}', '${escapeHtml(resort)}')">취소</button></div>` : ''}
@@ -852,8 +887,10 @@
     if (!confirm(`${dateStr} (${resort}) 출격을 취소하시겠습니까?`)) return;
     try {
       await deleteDoc(doc(db, 'schedules', docId));
+      allSchedules = allSchedules.filter(s => s.id !== docId);
+      schedulesLoadedAt = Date.now();
       showToast('출격이 취소되었습니다.');
-      loadBoardData();
+      renderBoard();
     } catch (err) {
       showToast('취소 중 오류가 발생했습니다.');
     }
@@ -954,10 +991,10 @@
       await deleteDoc(doc(db, 'members', oldId));
 
       const schedSnap = await getDocs(query(collection(db, 'schedules'), where('name', '==', oldId)));
-      for (const sDoc of schedSnap.docs) {
-        await updateDoc(doc(db, 'schedules', sDoc.id), { name: nextName });
-      }
+      await Promise.all(schedSnap.docs.map(sDoc => updateDoc(doc(db, 'schedules', sDoc.id), { name: nextName })));
 
+      schedulesLoadedAt = 0;
+      membersLoadedAt = 0;
       showToast(`'${oldName}' → '${nextName}' 변경 완료!`);
       loadMembers();
     } catch (err) {
@@ -988,6 +1025,7 @@
 
     try {
       await deleteDoc(doc(db, 'members', docId));
+      membersLoadedAt = 0;
       showToast(`'${memberName}' 계정이 삭제되었습니다.`);
       loadMembers();
     } catch (err) {
@@ -1001,7 +1039,7 @@
     selectedResortForPersonal = null;
     selectedGearForPersonal = null;
     showView('viewRanking');
-    loadRankingData();
+    loadRankingData(false);
   };
 
   window.selectRankMonth = function(m) {
@@ -1022,13 +1060,14 @@
     renderRanking();
   };
 
-  window.loadRankingData = async function() {
-    document.getElementById('rankUserList').innerHTML = '<div style="text-align:center;color:#6b7280;padding:12px;">집계 중...</div>';
-    document.getElementById('rankResortList').innerHTML = '<div style="text-align:center;color:#6b7280;padding:12px;">집계 중...</div>';
-    document.getElementById('rankGearList').innerHTML = '<div style="text-align:center;color:#6b7280;padding:12px;">집계 중...</div>';
+  window.loadRankingData = async function(force = true) {
+    if (force || allSchedules.length === 0) {
+      document.getElementById('rankUserList').innerHTML = '<div style="text-align:center;color:#6b7280;padding:12px;">집계 중...</div>';
+      document.getElementById('rankResortList').innerHTML = '<div style="text-align:center;color:#6b7280;padding:12px;">집계 중...</div>';
+      document.getElementById('rankGearList').innerHTML = '<div style="text-align:center;color:#6b7280;padding:12px;">집계 중...</div>';
+    }
     try {
-      const snap = await getDocs(collection(db, 'schedules'));
-      allSchedules = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      await fetchSchedulesCached(force);
       renderRanking();
     } catch (err) {
       document.getElementById('rankUserList').innerHTML = '<div style="text-align:center;color:#dc2626;padding:12px;">불러오기 실패</div>';
@@ -1094,7 +1133,6 @@
     const medals = ['🥇', '🥈', '🥉'];
     const totalTrips = filtered.length;
 
-    // 1) 출격왕 TOP 10
     const sortedUsers = Object.entries(userCounts)
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'))
       .slice(0, 10);
@@ -1122,7 +1160,6 @@
     });
     userEl.innerHTML = userHtml;
 
-    // 2) 인기 스키장 순위 (클릭 시 스키장별 개인 랭킹 표시)
     const sortedResorts = Object.entries(resortCounts)
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'));
     const maxResortCount = sortedResorts[0][1];
@@ -1191,7 +1228,6 @@
       personalBox.innerHTML = '';
     }
 
-    // 3) 장비별(스노우보드 / 스키 / 기타) 순위 (클릭 시 장비별 TOP 10 표시)
     const sortedGears = Object.entries(gearCounts)
       .sort((a, b) => b[1] - a[1]);
     const maxGearCount = Math.max(sortedGears[0][1], 1);
@@ -1308,6 +1344,7 @@
         defaultRegion
       };
       if (openChatUrl) memberOpenChatMap[currentUser.name] = openChatUrl;
+      else delete memberOpenChatMap[currentUser.name];
 
       const json = JSON.stringify(currentUser);
       if (localStorage.getItem('allride_user')) localStorage.setItem('allride_user', json);
