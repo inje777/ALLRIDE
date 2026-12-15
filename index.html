@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>ALLRIDE 출격부 26/27</title>
+  <style>
+    :root {
+      --primary: #3b5bdb;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 40px; }
+    .container { max-width: 520px; margin: 0 auto; padding: 16px; }
+    .hidden { display: none !important; }
+
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding: 12px 16px; background: var(--card); border-radius: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+    .header h1 { font-size: 17px; font-weight: 800; color: var(--primary); }
+    .user-badge { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; border: 1px solid var(--border); background: #fff; cursor: pointer; color: var(--text); }
+
+    .card { background: var(--card); border-radius: 16px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 14px; }
+    .card-title { font-size: 18px; font-weight: 700; margin-bottom: 14px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; color: #374151; }
+    .field small { color: var(--muted); font-weight: 400; }
+    input[type="text"], input[type="password"], input[type="date"] {
+      width: 100%; padding: 11px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 15px; outline: none; background: #fff;
+    }
+    input:focus { border-color: var(--primary); }
+
+    .chip-group { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip { padding: 8px 13px; border-radius: 10px; border: 1.5px solid var(--border); background: #fff; font-size: 14px; cursor: pointer; user-select: none; }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 700; }
+
+    .btn-primary { width: 100%; padding: 14px; border: none; border-radius: 12px; background: var(--primary); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 6px; }
+    .btn-primary:disabled { background: #9ca3af; cursor: not-allowed; }
+    .btn-back { background: #eef2ff; color: var(--primary); border: none; padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; margin-bottom: 12px; }
+
+    .menu-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 10px; }
+    .menu-card { background: var(--card); border-radius: 18px; padding: 26px 20px; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,0.06); cursor: pointer; border: 2px solid transparent; }
+    .menu-card:active { transform: scale(0.98); border-color: var(--primary); }
+    .menu-icon { font-size: 38px; margin-bottom: 8px; }
+    .menu-title { font-size: 19px; font-weight: 800; margin-bottom: 4px; }
+    .menu-desc { font-size: 13px; color: var(--muted); }
+
+    .date-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .filter-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .filter-select { padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--border); background: #fff; font-size: 13px; }
+    .toggle-btn { padding: 8px 12px; border-radius: 10px; border: 1.5px solid var(--primary); background: #eef2ff; color: var(--primary); font-size: 13px; font-weight: 700; cursor: pointer; }
+
+    .date-card { background: var(--card); border-radius: 14px; margin-bottom: 14px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+    .date-card.past { opacity: 0.65; }
+    .date-header { padding: 11px 14px; font-weight: 800; font-size: 15px; background: #f8fafc; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .date-header.today { background: #fef3c7; color: #92400e; }
+    .date-header.sat { color: #2563eb; }
+    .date-header.sun { color: #dc2626; }
+
+    .resort-group { padding: 10px 14px; border-bottom: 1px solid #f1f5f9; }
+    .resort-group:last-child { border-bottom: none; }
+    .resort-title { font-size: 14px; font-weight: 800; color: var(--primary); margin-bottom: 8px; }
+
+    .person-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 10px; margin-bottom: 6px; background: #f9fafb; font-size: 13px; gap: 6px; }
+    .person-row.carpool-ok { background: #ecfdf5; border: 1px solid #a7f3d0; }
+    .person-row.carpool-oneway { background: #f5f3ff; border: 1px solid #ddd6fe; }
+    .person-row.carpool-req { background: #fff7ed; border: 1px solid #fed7aa; }
+
+    .person-main { display: flex; flex-direction: column; gap: 3px; }
+    .person-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .person-name { font-weight: 800; font-size: 14px; }
+    .person-meta { font-size: 12px; color: #4b5563; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .kakao-chip { background: #fee500; color: #3c1e1e; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .btn-cancel { background: #fee2e2; color: #dc2626; border: none; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1f2937; color: #fff; padding: 10px 18px; border-radius: 20px; font-size: 13px; z-index: 999; display: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <div id="topHeader" class="header hidden">
+    <h1>🏂 ALLRIDE 26/27</h1>
+    <div class="user-badge">
+      <span id="headerUserName"></span>
+      <button class="btn-sm" onclick="logout()">로그아웃</button>
+    </div>
+  </div>
+
+  <!-- 1. 로그인 / 신규가입 -->
+  <div id="viewLogin" class="card">
+    <div class="card-title">🏂 ALLRIDE 출격부 (26/27)</div>
+    <p style="font-size:13px; color:#6b7280; margin-bottom:16px;">이름과 비밀번호로 입장하세요. 처음 방문하시면 기본 정보가 저장되어 다음부터 자동완성됩니다.</p>
+
+    <div class="field">
+      <label>이름 (ID)</label>
+      <input type="text" id="loginName" placeholder="예: 홍길동">
+    </div>
+    <div class="field">
+      <label>비밀번호 <small>(숫자 4자리 추천)</small></label>
+      <input type="password" id="loginPw" placeholder="비밀번호 입력">
+    </div>
+
+    <div id="signupExtra" class="hidden" style="border-top:1px solid #e5e7eb; padding-top:14px; margin-top:14px;">
+      <p style="font-size:13px; color:#3b5bdb; font-weight:700; margin-bottom:12px;">✨ 첫 방문이시네요! 자동완성용 기본 정보를 입력해주세요.</p>
+      <div class="field">
+        <label>카카오톡 ID <small>(선택)</small></label>
+        <input type="text" id="signupKakao" placeholder="카풀 연락용 카톡 ID">
+      </div>
+      <div class="field">
+        <label>주로 타는것</label>
+        <div class="chip-group" id="signupGearGroup">
+          <div class="chip active" data-val="🏂">🏂 스노우보드</div>
+          <div class="chip" data-val="⛷️">⛷️ 스키</div>
+          <div class="chip" data-val="🎿">🎿 기타</div>
+        </div>
+      </div>
+      <div class="field">
+        <label>기본 출발지역 <small>(두 글자 또는 시즌방)</small></label>
+        <input type="text" id="signupRegion" placeholder="예: 시즌방, 안산, 서울">
+      </div>
+      <button class="btn-primary" id="btnSignup" onclick="submitSignup()">가입하고 시작하기</button>
+    </div>
+
+    <button class="btn-primary" id="btnLogin" onclick="submitLogin()">입장하기</button>
+  </div>
+
+  <!-- 2. 첫 화면 -->
+  <div id="viewHome" class="hidden">
+    <div class="menu-grid">
+      <div class="menu-card" onclick="openRegister()">
+        <div class="menu-icon">✍️</div>
+        <div class="menu-title">출격 등록하기</div>
+        <div class="menu-desc">당일 또는 연박 기간을 한 번에 등록합니다</div>
+      </div>
+      <div class="menu-card" onclick="openBoard()">
+        <div class="menu-icon">📅</div>
+        <div class="menu-title">출격부 확인하기</div>
+        <div class="menu-desc">날짜·스키장별 현황 확인 및 내 일정 취소</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 출격 등록 -->
+  <div id="viewRegister" class="hidden">
+    <button class="btn-back" onclick="showView('viewHome')">← 첫 화면으로</button>
+    <div class="card">
+      <div class="card-title">✍️ 출격 등록</div>
+
+      <div class="field">
+        <div class="date-row">
+          <div>
+            <label>출격 시작일 *</label>
+            <input type="date" id="regStartDate">
+          </div>
+          <div>
+            <label>종료일 <small>(당일이면 비움)</small></label>
+            <input type="date" id="regEndDate">
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>스키장 *</label>
+        <div class="chip-group" id="resortGroup"></div>
+        <input type="text" id="resortOther" class="hidden" placeholder="기타 스키장 이름 입력" style="margin-top:8px;">
+      </div>
+
+      <div class="field">
+        <label>타는것 *</label>
+        <div class="chip-group" id="gearGroup">
+          <div class="chip" data-val="🏂">🏂 보드</div>
+          <div class="chip" data-val="⛷️">⛷️ 스키</div>
+          <div class="chip" data-val="🎿">🎿 기타</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>타는시간 * <small>(중복 선택 가능)</small></label>
+        <div class="chip-group" id="timeGroup">
+          <div class="chip" data-val="🌄">🌄 오전</div>
+          <div class="chip" data-val="☀️">☀️ 오후</div>
+          <div class="chip" data-val="🌙">🌙 야간</div>
+          <div class="chip" data-val="⭐">⭐ 새벽</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>출발지역 * <small>(두 글자 또는 시즌방)</small></label>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="regRegion" placeholder="예: 시즌방, 안산, 서울">
+          <button type="button" class="btn-sm" style="white-space:nowrap;" onclick="document.getElementById('regRegion').value='시즌방'">시즌방</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>카풀 가능 여부 *</label>
+        <div class="chip-group" id="carpoolGroup">
+          <div class="chip active" data-val="불가능">불가능</div>
+          <div class="chip" data-val="가능">가능</div>
+          <div class="chip" data-val="편도">편도</div>
+          <div class="chip" data-val="카풀요청">카풀요청</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>카카오톡 ID <small>(자동완성 / 수정 가능)</small></label>
+        <input type="text" id="regKakao" placeholder="선택 입력">
+      </div>
+
+      <button class="btn-primary" id="btnSubmitTrip" onclick="submitTrip()">출격 등록 완료</button>
+    </div>
+  </div>
+
+  <!-- 4. 출격부 확인 -->
+  <div id="viewBoard" class="hidden">
+    <button class="btn-back" onclick="showView('viewHome')">← 첫 화면으로</button>
+    <div class="filter-bar">
+      <select id="filterResort" class="filter-select" onchange="renderBoard()">
+        <option value="ALL">전체 스키장</option>
+      </select>
+      <div style="display:flex; gap:6px;">
+        <button id="btnPastToggle" class="toggle-btn" onclick="togglePast()">예정 일정만</button>
+        <button class="btn-sm" onclick="loadBoardData()">새로고침</button>
+      </div>
+    </div>
+    <div id="boardContainer">불러오는 중...</div>
+  </div>
+
+</div>
+<div id="toast" class="toast"></div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getFirestore, collection, doc, getDoc, setDoc, getDocs, addDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  // =========================================================================
+  // ★여기에 1단계에서 복사한 firebaseConfig를 붙여넣으세요★ (아래 예시 덮어쓰기)
+const firebaseConfig = {
+  apiKey: "AIzaSyDlQU4FSKluJ2Ynv8GLJSdcNiFAzICeOmg",
+  authDomain: "allride-2627.firebaseapp.com",
+  projectId: "allride-2627",
+  storageBucket: "allride-2627.firebasestorage.app",
+  messagingSenderId: "1062275843224",
+  appId: "1:1062275843224:web:c4550bfbb37283e143fced",
+  measurementId: "G-01PK5X56T3"
+};
+  // =========================================================================
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  const RESORTS = ['휘팍', '용평', '곤지암', '지산', '비발디', '웰팍', '하이원', '무주', '오크벨리', '오투', '강촌', '알펜시아', '기타'];
+  const DAYS_KR = ['일', '월', '화', '수', '목', '금', '토'];
+  let currentUser = null;
+  let allSchedules = [];
+  let showPast = false;
+
+  // 초기화
+  initChips();
+  try {
+    const saved = localStorage.getItem('allride_user');
+    if (saved) {
+      currentUser = JSON.parse(saved);
+      enterHome();
+    }
+  } catch (e) {}
+
+  function initChips() {
+    const rg = document.getElementById('resortGroup');
+    const fs = document.getElementById('filterResort');
+    RESORTS.forEach(r => {
+      const div = document.createElement('div');
+      div.className = 'chip' + (r === '휘팍' ? ' active' : '');
+      div.dataset.val = r;
+      div.textContent = r;
+      div.onclick = () => {
+        selectSingle('resortGroup', r);
+        document.getElementById('resortOther').classList.toggle('hidden', r !== '기타');
+      };
+      rg.appendChild(div);
+
+      if (r !== '기타') {
+        const opt = document.createElement('option');
+        opt.value = r; opt.textContent = r;
+        fs.appendChild(opt);
+      }
+    });
+
+    ['signupGearGroup', 'gearGroup', 'carpoolGroup'].forEach(id => {
+      document.querySelectorAll('#' + id + ' .chip').forEach(el => {
+        el.onclick = () => selectSingle(id, el.dataset.val);
+      });
+    });
+
+    document.querySelectorAll('#timeGroup .chip').forEach(el => {
+      el.onclick = () => el.classList.toggle('active');
+    });
+  }
+
+  function selectSingle(groupId, val) {
+    document.querySelectorAll('#' + groupId + ' .chip').forEach(el => {
+      el.classList.toggle('active', el.dataset.val === val);
+    });
+  }
+
+  function getSelectedSingle(groupId) {
+    const active = document.querySelector('#' + groupId + ' .chip.active');
+    return active ? active.dataset.val : '';
+  }
+
+  window.showView = function(id) {
+    ['viewLogin', 'viewHome', 'viewRegister', 'viewBoard'].forEach(v => {
+      document.getElementById(v).classList.toggle('hidden', v !== id);
+    });
+    document.getElementById('topHeader').classList.toggle('hidden', id === 'viewLogin');
+  };
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    setTimeout(() => { t.style.display = 'none'; }, 2600);
+  }
+
+  // 1. 로그인
+  window.submitLogin = async function() {
+    const name = document.getElementById('loginName').value.trim();
+    const pw = document.getElementById('loginPw').value.trim();
+    if (!name || !pw) return showToast('이름과 비밀번호를 입력해주세요.');
+
+    const btn = document.getElementById('btnLogin');
+    btn.disabled = true; btn.textContent = '확인 중...';
+
+    try {
+      const snap = await getDoc(doc(db, 'members', name));
+      if (snap.exists()) {
+        const data = snap.data();
+        if (data.password === pw) {
+          currentUser = { name, kakaoId: data.kakaoId || '', defaultGear: data.defaultGear || '🏂', defaultRegion: data.defaultRegion || '' };
+          localStorage.setItem('allride_user', JSON.stringify(currentUser));
+          enterHome();
+        } else {
+          showToast('비밀번호가 일치하지 않습니다.');
+        }
+      } else {
+        document.getElementById('signupExtra').classList.remove('hidden');
+        document.getElementById('btnLogin').classList.add('hidden');
+        showToast('처음 오셨네요! 기본 정보를 입력해주세요.');
+      }
+    } catch (err) {
+      showToast('연결 오류: Firebase 설정을 확인해주세요.');
+      console.error(err);
+    } finally {
+      btn.disabled = false; btn.textContent = '입장하기';
+    }
+  };
+
+  // 2. 신규 가입
+  window.submitSignup = async function() {
+    const name = document.getElementById('loginName').value.trim();
+    const pw = document.getElementById('loginPw').value.trim();
+    const kakaoId = document.getElementById('signupKakao').value.trim();
+    const defaultGear = getSelectedSingle('signupGearGroup');
+    const defaultRegion = document.getElementById('signupRegion').value.trim();
+
+    const btn = document.getElementById('btnSignup');
+    btn.disabled = true; btn.textContent = '저장 중...';
+
+    try {
+      await setDoc(doc(db, 'members', name), {
+        name, password: pw, kakaoId, defaultGear, defaultRegion, createdAt: new Date().toISOString()
+      });
+      currentUser = { name, kakaoId, defaultGear, defaultRegion };
+      localStorage.setItem('allride_user', JSON.stringify(currentUser));
+      showToast('환영합니다, ' + name + '님!');
+      enterHome();
+    } catch (err) {
+      showToast('가입 중 오류가 발생했습니다.');
+    } finally {
+      btn.disabled = false; btn.textContent = '가입하고 시작하기';
+    }
+  };
+
+  function enterHome() {
+    document.getElementById('headerUserName').textContent = currentUser.name + '님';
+    showView('viewHome');
+  }
+
+  window.logout = function() {
+    currentUser = null;
+    localStorage.removeItem('allride_user');
+    document.getElementById('loginPw').value = '';
+    document.getElementById('signupExtra').classList.add('hidden');
+    document.getElementById('btnLogin').classList.remove('hidden');
+    showView('viewLogin');
+  };
+
+  // 3. 출격 등록 화면
+  window.openRegister = function() {
+    document.getElementById('regStartDate').value = getTodayStr();
+    document.getElementById('regEndDate').value = '';
+    document.getElementById('regKakao').value = currentUser.kakaoId || '';
+    document.getElementById('regRegion').value = currentUser.defaultRegion || '';
+    selectSingle('gearGroup', currentUser.defaultGear || '🏂');
+    showView('viewRegister');
+  };
+
+  window.submitTrip = async function() {
+    const startDate = document.getElementById('regStartDate').value;
+    const endDate = document.getElementById('regEndDate').value;
+    let resort = getSelectedSingle('resortGroup');
+    if (resort === '기타') resort = document.getElementById('resortOther').value.trim();
+    const gear = getSelectedSingle('gearGroup');
+    const times = Array.from(document.querySelectorAll('#timeGroup .chip.active')).map(el => el.dataset.val).join(', ');
+    const region = document.getElementById('regRegion').value.trim();
+    const carpool = getSelectedSingle('carpoolGroup');
+    const kakaoId = document.getElementById('regKakao').value.trim();
+
+    if (!startDate) return showToast('출격 시작일을 선택해주세요.');
+    if (!resort) return showToast('스키장을 선택해주세요.');
+    if (!gear) return showToast('타는것을 선택해주세요.');
+    if (!times) return showToast('타는시간을 하나 이상 선택해주세요.');
+    if (!region) return showToast('출발지역을 입력해주세요.');
+
+    const sParts = startDate.split('-').map(Number);
+    const sDate = new Date(sParts[0], sParts[1] - 1, sParts[2]);
+    let eDate = new Date(sDate.getTime());
+    if (endDate) {
+      const eParts = endDate.split('-').map(Number);
+      eDate = new Date(eParts[0], eParts[1] - 1, eParts[2]);
+      if (eDate < sDate) return showToast('종료일은 시작일보다 빠를 수 없습니다.');
+    }
+
+    const diffDays = Math.round((eDate - sDate) / (1000 * 60 * 60 * 24)) + 1;
+    if (diffDays > 14) return showToast('한 번에 최대 14일까지만 등록 가능합니다.');
+
+    const btn = document.getElementById('btnSubmitTrip');
+    btn.disabled = true; btn.textContent = '등록 중...';
+
+    try {
+      // 중복 체크용 본인 기존 일정 조회
+      const q = query(collection(db, 'schedules'), where('name', '==', currentUser.name));
+      const snap = await getDocs(q);
+      const myDates = new Set(snap.docs.map(d => d.data().date));
+
+      let added = 0;
+      for (let d = 0; d < diffDays; d++) {
+        const dt = new Date(sDate.getFullYear(), sDate.getMonth(), sDate.getDate() + d);
+        const dateStr = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+        if (myDates.has(dateStr)) continue;
+
+        await addDoc(collection(db, 'schedules'), {
+          date: dateStr, name: currentUser.name, resort, gear, times, region, carpool, kakaoId, createdAt: new Date().toISOString()
+        });
+        added++;
+      }
+
+      if (added === 0) {
+        showToast('선택한 날짜에 이미 등록된 일정이 있습니다.');
+      } else {
+        showToast(added + '일 일정이 등록되었습니다!');
+        openBoard();
+      }
+    } catch (err) {
+      showToast('등록 중 오류가 발생했습니다.');
+      console.error(err);
+    } finally {
+      btn.disabled = false; btn.textContent = '출격 등록 완료';
+    }
+  };
+
+  // 4. 출격부 확인
+  window.openBoard = function() {
+    showView('viewBoard');
+    loadBoardData();
+  };
+
+  window.loadBoardData = async function() {
+    document.getElementById('boardContainer').innerHTML = '<div class="card" style="text-align:center;color:#6b7280;">불러오는 중...</div>';
+    try {
+      const snap = await getDocs(collection(db, 'schedules'));
+      allSchedules = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderBoard();
+    } catch (err) {
+      document.getElementById('boardContainer').innerHTML = '<div class="card" style="text-align:center;color:#dc2626;">불러오기 실패</div>';
+    }
+  };
+
+  window.togglePast = function() {
+    showPast = !showPast;
+    document.getElementById('btnPastToggle').textContent = showPast ? '전체 일정 보기' : '예정 일정만';
+    renderBoard();
+  };
+
+  window.renderBoard = function() {
+    const container = document.getElementById('boardContainer');
+    const selectedResort = document.getElementById('filterResort').value;
+    const todayStr = getTodayStr();
+
+    const filtered = allSchedules.filter(item => {
+      if (!showPast && item.date < todayStr) return false;
+      if (selectedResort !== 'ALL' && item.resort !== selectedResort) return false;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = '<div class="card" style="text-align:center;color:#6b7280;">표시할 출격 일정이 없습니다.</div>';
+      return;
+    }
+
+    const byDate = {};
+    filtered.forEach(item => {
+      if (!byDate[item.date]) byDate[item.date] = {};
+      if (!byDate[item.date][item.resort]) byDate[item.date][item.resort] = [];
+      byDate[item.date][item.resort].push(item);
+    });
+
+    const dates = Object.keys(byDate).sort((a, b) => showPast ? b.localeCompare(a) : a.localeCompare(b));
+    let html = '';
+
+    dates.forEach(dStr => {
+      const p = dStr.split('-').map(Number);
+      const dt = new Date(p[0], p[1] - 1, p[2]);
+      const dow = dt.getDay();
+      const isToday = dStr === todayStr;
+      const isPast = dStr < todayStr;
+
+      let headerCls = 'date-header';
+      if (isToday) headerCls += ' today';
+      else if (dow === 6) headerCls += ' sat';
+      else if (dow === 0) headerCls += ' sun';
+
+      let totalCount = 0;
+      Object.values(byDate[dStr]).forEach(arr => totalCount += arr.length);
+
+      html += `<div class="date-card ${isPast ? 'past' : ''}">`;
+      html += `<div class="${headerCls}"><span>${p[0]}. ${p[1]}. ${p[2]} (${DAYS_KR[dow]}) ${isToday ? '🔥오늘' : ''}</span><span>총 ${totalCount}명</span></div>`;
+
+      Object.keys(byDate[dStr]).sort().forEach(resort => {
+        const people = byDate[dStr][resort];
+        html += `<div class="resort-group"><div class="resort-title">🏔️ ${escapeHtml(resort)} (${people.length}명)</div>`;
+
+        people.forEach(person => {
+          let rowCls = 'person-row';
+          if (person.carpool === '가능') rowCls += ' carpool-ok';
+          else if (person.carpool === '편도') rowCls += ' carpool-oneway';
+          else if (person.carpool === '카풀요청') rowCls += ' carpool-req';
+
+          const isMine = currentUser && person.name === currentUser.name;
+          html += `
+            <div class="${rowCls}">
+              <div class="person-main">
+                <div class="person-top">
+                  <span class="person-name">${escapeHtml(person.name)}</span>
+                  <span>${escapeHtml(person.gear)}</span>
+                  <span>${escapeHtml(person.times)}</span>
+                </div>
+                <div class="person-meta">
+                  <span>📍${escapeHtml(person.region)}</span>
+                  <span>🚗${escapeHtml(person.carpool)}</span>
+                  ${person.kakaoId ? `<span class="kakao-chip" onclick="copyText('${escapeHtml(person.kakaoId)}')">💬 ${escapeHtml(person.kakaoId)}</span>` : ''}
+                </div>
+              </div>
+              ${isMine ? `<button class="btn-cancel" onclick="confirmCancel('${person.id}', '${dStr}', '${escapeHtml(resort)}')">취소</button>` : ''}
+            </div>
+          `;
+        });
+        html += `</div>`;
+      });
+      html += `</div>`;
+    });
+
+    container.innerHTML = html;
+  };
+
+  window.confirmCancel = async function(docId, dateStr, resort) {
+    if (!confirm(`${dateStr} (${resort}) 출격을 취소하시겠습니까?`)) return;
+    try {
+      await deleteDoc(doc(db, 'schedules', docId));
+      showToast('출격이 취소되었습니다.');
+      loadBoardData();
+    } catch (err) {
+      showToast('취소 중 오류가 발생했습니다.');
+    }
+  };
+
+  window.copyText = function(txt) {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(txt).then(() => showToast('카톡 ID 복사됨: ' + txt));
+    } else {
+      showToast('카톡 ID: ' + txt);
+    }
+  };
+
+  function getTodayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+</script>
+</body>
+</html>
