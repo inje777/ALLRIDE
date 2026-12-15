@@ -323,14 +323,14 @@
   // =========================================================================
   // ★여기에 빼둔 firebaseConfig 붙여넣기★
   const firebaseConfig = {
-    apiKey: "AIzaSyDlQU4FSKluJ2Ynv8GLJSdcNiFAzICeOmg",
-    authDomain: "allride-2627.firebaseapp.com",
-    projectId: "allride-2627",
-    storageBucket: "allride-2627.firebasestorage.app",
-    messagingSenderId: "1062275843224",
-    appId: "1:1062275843224:web:c4550bfbb37283e143fced",
-    measurementId: "G-01PK5X56T3"
-  };
+  apiKey: "AIzaSyDlQU4FSKluJ2Ynv8GLJSdcNiFAzICeOmg",
+  authDomain: "allride-2627.firebaseapp.com",
+  projectId: "allride-2627",
+  storageBucket: "allride-2627.firebasestorage.app",
+  messagingSenderId: "1062275843224",
+  appId: "1:1062275843224:web:c4550bfbb37283e143fced",
+  measurementId: "G-01PK5X56T3"
+};
   // =========================================================================
 
   const app = initializeApp(firebaseConfig);
@@ -776,4 +776,197 @@
   };
 
   window.renderMembers = function() {
-    const container =
+    const container = document.getElementById('memberListContainer');
+    const keyword = document.getElementById('memberSearch').value.trim().toLowerCase();
+    const list = allMembers.filter(m => !keyword || (m.name || '').toLowerCase().includes(keyword));
+
+    if (list.length === 0) {
+      container.innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">검색된 회원이 없습니다.</div>';
+      return;
+    }
+
+    let html = `<div style="font-size:12px;color:#6b7280;margin-bottom:10px;">총 ${list.length}명</div>`;
+    list.forEach(m => {
+      const nameEsc = escapeHtml(m.name || m.id);
+      const pwEsc = escapeHtml(m.password || '');
+      const kakaoEsc = escapeHtml(m.kakaoId || '-');
+      const regionEsc = escapeHtml(m.defaultRegion || '-');
+      html += `
+        <div class="person-row">
+          <div class="person-main">
+            <div class="person-top">
+              <span class="person-name">${nameEsc}</span>
+              <span style="font-size:12px;background:#fef3c7;color:#92400e;padding:2px 6px;border-radius:6px;font-weight:700;">비번: ${pwEsc}</span>
+            </div>
+            <div class="person-meta">
+              <span>${escapeHtml(m.defaultGear || '')}</span>
+              <span>📍${regionEsc}</span>
+              <span>💬${kakaoEsc}</span>
+            </div>
+          </div>
+          <div class="action-btns">
+            <button class="btn-edit" onclick="resetMemberPw('${escapeHtml(m.id)}', '${nameEsc}')">비번변경</button>
+          </div>
+        </div>
+      `;
+    });
+    container.innerHTML = html;
+  };
+
+  window.resetMemberPw = async function(docId, memberName) {
+    const newPw = prompt(`${memberName}님의 새 비밀번호를 입력해주세요. (예: 0000 또는 1234)`);
+    if (newPw === null) return;
+    const trimmed = newPw.trim();
+    if (!trimmed) return showToast('비밀번호를 비워둘 수 없습니다.');
+
+    try {
+      await updateDoc(doc(db, 'members', docId), { password: trimmed });
+      showToast(`${memberName}님의 비밀번호가 변경되었습니다.`);
+      loadMembers();
+    } catch (err) {
+      showToast('비밀번호 변경 중 오류가 발생했습니다.');
+      console.error(err);
+    }
+  };
+
+  // 6. 시즌 랭킹
+  window.openRanking = function() {
+    showView('viewRanking');
+    loadRankingData();
+  };
+
+  window.selectRankMonth = function(m) {
+    selectedRankMonth = m;
+    document.querySelectorAll('#rankMonthGroup .chip').forEach(el => {
+      el.classList.toggle('active', el.dataset.val === m);
+    });
+    renderRanking();
+  };
+
+  window.loadRankingData = async function() {
+    document.getElementById('rankUserList').innerHTML = '<div style="text-align:center;color:#6b7280;padding:12px;">집계 중...</div>';
+    document.getElementById('rankResortList').innerHTML = '<div style="text-align:center;color:#6b7280;padding:12px;">집계 중...</div>';
+    try {
+      const snap = await getDocs(collection(db, 'schedules'));
+      allSchedules = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderRanking();
+    } catch (err) {
+      document.getElementById('rankUserList').innerHTML = '<div style="text-align:center;color:#dc2626;padding:12px;">불러오기 실패</div>';
+      document.getElementById('rankResortList').innerHTML = '';
+    }
+  };
+
+  window.renderRanking = function() {
+    const todayStr = getTodayStr();
+    const monthLabel = selectedRankMonth === 'ALL' ? '시즌 전체' : `${parseInt(selectedRankMonth, 10)}월`;
+    document.getElementById('rankUserTitle').textContent = `🔥 ${monthLabel} 출격왕 TOP`;
+    document.getElementById('rankResortTitle').textContent = `🏔️ ${monthLabel} 인기 스키장`;
+
+    // 오늘 이전 날짜만 집계
+    const filtered = allSchedules.filter(item => {
+      if (!item.date || item.date >= todayStr) return false;
+      if (selectedRankMonth !== 'ALL') {
+        const m = item.date.split('-')[1];
+        if (m !== selectedRankMonth) return false;
+      }
+      return true;
+    });
+
+    const userEl = document.getElementById('rankUserList');
+    const resortEl = document.getElementById('rankResortList');
+
+    if (filtered.length === 0) {
+      userEl.innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">해당 기간에 집계된 출격 기록이 없습니다.</div>';
+      resortEl.innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">해당 기간에 집계된 스키장 기록이 없습니다.</div>';
+      return;
+    }
+
+    // 1) 출격왕 TOP 10 집계
+    const userCounts = {};
+    const resortCounts = {};
+    filtered.forEach(item => {
+      if (item.name) userCounts[item.name] = (userCounts[item.name] || 0) + 1;
+      if (item.resort) resortCounts[item.resort] = (resortCounts[item.resort] || 0) + 1;
+    });
+
+    const sortedUsers = Object.entries(userCounts)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'))
+      .slice(0, 10);
+    const maxUserCount = sortedUsers[0][1];
+
+    const medals = ['🥇', '🥈', '🥉'];
+    let userHtml = '';
+    sortedUsers.forEach(([name, count], idx) => {
+      const pct = Math.round((count / maxUserCount) * 100);
+      const topCls = idx < 3 ? `top${idx + 1}` : '';
+      const rankLabel = idx < 3 ? medals[idx] : `${idx + 1}위`;
+      userHtml += `
+        <div class="rank-row ${topCls}">
+          <div class="rank-num">${rankLabel}</div>
+          <div class="rank-info">
+            <div class="rank-name-row">
+              <span>${escapeHtml(name)}</span>
+              <span class="rank-count">${count}회</span>
+            </div>
+            <div class="rank-bar-bg">
+              <div class="rank-bar-fill" style="width:${pct}%;"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+    userEl.innerHTML = userHtml;
+
+    // 2) 인기 스키장 순위 집계
+    const sortedResorts = Object.entries(resortCounts)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'));
+    const totalTrips = filtered.length;
+    const maxResortCount = sortedResorts[0][1];
+
+    let resortHtml = '';
+    sortedResorts.forEach(([resort, count], idx) => {
+      const barPct = Math.round((count / maxResortCount) * 100);
+      const sharePct = Math.round((count / totalTrips) * 100);
+      const topCls = idx < 3 ? `top${idx + 1}` : '';
+      const rankLabel = idx < 3 ? medals[idx] : `${idx + 1}위`;
+      resortHtml += `
+        <div class="rank-row ${topCls}">
+          <div class="rank-num">${rankLabel}</div>
+          <div class="rank-info">
+            <div class="rank-name-row">
+              <span>${escapeHtml(resort)}</span>
+              <span class="rank-count">${count}회 (${sharePct}%)</span>
+            </div>
+            <div class="rank-bar-bg">
+              <div class="rank-bar-fill" style="width:${barPct}%; background:#0ea5e9;"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+    resortEl.innerHTML = resortHtml;
+  };
+
+  function getTodayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  // 앱 시작 시 저장된 아이디 및 자동 로그인 복원
+  try {
+    const savedId = localStorage.getItem('allride_saved_id') || getCookie('allride_saved_id');
+    if (savedId) document.getElementById('loginName').value = savedId;
+
+    const saved = localStorage.getItem('allride_user') || getCookie('allride_user');
+    if (saved) {
+      currentUser = JSON.parse(saved);
+      enterHome();
+    }
+  } catch (e) {}
+</script>
+</body>
+</html>
