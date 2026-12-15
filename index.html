@@ -311,6 +311,11 @@
       <div class="card-title" id="rankResortTitle">🏔️ 시즌 전체 인기 스키장</div>
       <div id="rankResortList">불러오는 중...</div>
     </div>
+
+    <div class="card">
+      <div class="card-title" id="rankGearTitle">🎿 시즌 전체 장비별 순위</div>
+      <div id="rankGearList">불러오는 중...</div>
+    </div>
   </div>
 
 </div>
@@ -861,8 +866,8 @@
     const monthLabel = selectedRankMonth === 'ALL' ? '시즌 전체' : `${parseInt(selectedRankMonth, 10)}월`;
     document.getElementById('rankUserTitle').textContent = `🔥 ${monthLabel} 출격왕 TOP`;
     document.getElementById('rankResortTitle').textContent = `🏔️ ${monthLabel} 인기 스키장`;
+    document.getElementById('rankGearTitle').textContent = `🎿 ${monthLabel} 장비별 순위`;
 
-    // 오늘 이전 날짜만 집계
     const filtered = allSchedules.filter(item => {
       if (!item.date || item.date >= todayStr) return false;
       if (selectedRankMonth !== 'ALL') {
@@ -874,27 +879,37 @@
 
     const userEl = document.getElementById('rankUserList');
     const resortEl = document.getElementById('rankResortList');
+    const gearEl = document.getElementById('rankGearList');
 
     if (filtered.length === 0) {
       userEl.innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">해당 기간에 집계된 출격 기록이 없습니다.</div>';
       resortEl.innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">해당 기간에 집계된 스키장 기록이 없습니다.</div>';
+      gearEl.innerHTML = '<div style="text-align:center;color:#6b7280;padding:16px;">해당 기간에 집계된 장비 기록이 없습니다.</div>';
       return;
     }
 
-    // 1) 출격왕 TOP 10 집계
     const userCounts = {};
     const resortCounts = {};
+    const gearCounts = { '🏂 스노우보드': 0, '⛷️ 스키': 0, '🎿 기타': 0 };
+
     filtered.forEach(item => {
       if (item.name) userCounts[item.name] = (userCounts[item.name] || 0) + 1;
       if (item.resort) resortCounts[item.resort] = (resortCounts[item.resort] || 0) + 1;
+
+      if (item.gear === '⛷️') gearCounts['⛷️ 스키'] += 1;
+      else if (item.gear === '🎿') gearCounts['🎿 기타'] += 1;
+      else gearCounts['🏂 스노우보드'] += 1;
     });
 
+    const medals = ['🥇', '🥈', '🥉'];
+    const totalTrips = filtered.length;
+
+    // 1) 출격왕 TOP 10
     const sortedUsers = Object.entries(userCounts)
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'))
       .slice(0, 10);
     const maxUserCount = sortedUsers[0][1];
 
-    const medals = ['🥇', '🥈', '🥉'];
     let userHtml = '';
     sortedUsers.forEach(([name, count], idx) => {
       const pct = Math.round((count / maxUserCount) * 100);
@@ -917,10 +932,9 @@
     });
     userEl.innerHTML = userHtml;
 
-    // 2) 인기 스키장 순위 집계
+    // 2) 인기 스키장 순위
     const sortedResorts = Object.entries(resortCounts)
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'));
-    const totalTrips = filtered.length;
     const maxResortCount = sortedResorts[0][1];
 
     let resortHtml = '';
@@ -945,7 +959,36 @@
       `;
     });
     resortEl.innerHTML = resortHtml;
+
+    // 3) 장비별(스노우보드 / 스키 / 기타) 순위
+    const sortedGears = Object.entries(gearCounts)
+      .sort((a, b) => b[1] - a[1]);
+    const maxGearCount = Math.max(sortedGears[0][1], 1);
+
+    let gearHtml = '';
+    sortedGears.forEach(([gearLabel, count], idx) => {
+      const barPct = Math.round((count / maxGearCount) * 100);
+      const sharePct = Math.round((count / totalTrips) * 100);
+      const topCls = idx < 3 && count > 0 ? `top${idx + 1}` : '';
+      const rankLabel = idx < 3 && count > 0 ? medals[idx] : `${idx + 1}위`;
+      gearHtml += `
+        <div class="rank-row ${topCls}">
+          <div class="rank-num">${rankLabel}</div>
+          <div class="rank-info">
+            <div class="rank-name-row">
+              <span>${escapeHtml(gearLabel)}</span>
+              <span class="rank-count">${count}회 (${sharePct}%)</span>
+            </div>
+            <div class="rank-bar-bg">
+              <div class="rank-bar-fill" style="width:${barPct}%; background:#10b981;"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+    gearEl.innerHTML = gearHtml;
   };
+
 
   function getTodayStr() {
     const d = new Date();
