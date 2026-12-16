@@ -186,6 +186,11 @@
         <div class="menu-title">시즌 랭킹</div>
         <div class="menu-desc">출격왕 TOP · 스키장별 개인 랭킹 · 장비 순위</div>
       </div>
+      <div class="menu-card" onclick="openWebcam()">
+        <div class="menu-icon">📹</div>
+        <div class="menu-title">스키장 웹캠</div>
+        <div class="menu-desc">전국 스키장 실시간 웹캠 모아보기</div>
+      </div>
       <div id="adminMenuBtn" class="menu-card hidden" onclick="openMembers()" style="border-color: #f59e0b; background: #fffbeb;">
         <div class="menu-icon">⚙️</div>
         <div class="menu-title">회원 관리 (관리자)</div>
@@ -378,14 +383,14 @@
   // =========================================================================
   // ★여기에 빼둔 firebaseConfig 붙여넣기★
   const firebaseConfig = {
-    apiKey: "AIzaSyDlQU4FSKluJ2Ynv8GLJSdcNiFAzICeOmg",
-    authDomain: "allride-2627.firebaseapp.com",
-    projectId: "allride-2627",
-    storageBucket: "allride-2627.firebasestorage.app",
-    messagingSenderId: "1062275843224",
-    appId: "1:1062275843224:web:c4550bfbb37283e143fced",
-    measurementId: "G-01PK5X56T3"
-  };
+  apiKey: "AIzaSyDlQU4FSKluJ2Ynv8GLJSdcNiFAzICeOmg",
+  authDomain: "allride-2627.firebaseapp.com",
+  projectId: "allride-2627",
+  storageBucket: "allride-2627.firebasestorage.app",
+  messagingSenderId: "1062275843224",
+  appId: "1:1062275843224:web:c4550bfbb37283e143fced",
+  measurementId: "G-01PK5X56T3"
+};
   // =========================================================================
 
   const app = initializeApp(firebaseConfig);
@@ -393,7 +398,7 @@
 
   const RESORTS = ['휘팍', '용평', '곤지암', '지산', '비발디', '웰팍', '하이원', '무주', '오크벨리', '오투', '강촌', '알펜시아', '기타'];
   const DAYS_KR = ['일', '월', '화', '수', '목', '금', '토'];
-  const CACHE_TTL_MS = 60000; // 60초 메모리 캐시
+  const CACHE_TTL_MS = 60000;
 
   let currentUser = null;
   let allSchedules = [];
@@ -482,6 +487,10 @@
       return showToast(`${personName}님의 오픈톡 주소가 등록되어 있지 않습니다.`);
     }
     window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  window.openWebcam = function() {
+    window.open('https://ski.atik.kr/', '_blank', 'noopener,noreferrer');
   };
 
   initChips();
